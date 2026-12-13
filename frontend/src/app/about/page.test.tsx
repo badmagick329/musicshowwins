@@ -11,7 +11,7 @@ describe("AboutPage", () => {
   it("contains the public archive and correction copy", () => {
     vi.stubEnv("SUPPORT_URL", "https://support.example/kpopwins");
     const html = renderToStaticMarkup(<AboutPage />);
-    expect(html).toContain("KpopWins is a fan-made record of K-pop music show wins. It covers six weekly shows from 2014 onward. KpopWins uses Wikipedia as its source and reviews results before publication.");
+    expect(html).toContain("KpopWins is a fan-made record of K-pop music show wins. Coverage starts in 2014. SHOW K-POP joined as the seventh weekly show on 19 October 2026.");
     expect(html).not.toContain("older records may be incomplete or disputed");
     expect(html).toContain('href="https://creativecommons.org/licenses/by-sa/4.0/"');
     expect(html).toContain("Your feedback helps us decide what to improve next.");

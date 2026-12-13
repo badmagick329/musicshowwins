@@ -57,7 +57,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         {/* Kept short: the meta description carries the search copy, and on phones this block used to fill half the first screen. */}
         <section className="border-2 bg-surface-berry p-5 shadow-[4px_4px_0_var(--section-ink)] sm:p-6 lg:px-8">
           <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-surface-berry-foreground sm:text-[32px]">K-pop music show wins &amp; artist rankings</h1>
-          <p className="mt-2 text-base text-surface-berry-foreground/80">Every music show win since 2014, by artist, song and show.</p>
+          <p className="mt-2 text-base text-surface-berry-foreground/80">Explore recorded wins since 2014 by artist, song and show.</p>
           <TopWinsThisYearLink />
         </section>
 

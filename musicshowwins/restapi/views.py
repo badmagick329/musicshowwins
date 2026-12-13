@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from main.models import EpisodeStatus, RetiredArtistSlug
+from main.models import EpisodeStatus, RetiredArtistSlug, WinGap
 from main.services import (
     all_artists_queryset,
     all_songs_queryset,
@@ -306,11 +306,24 @@ class EpisodeStatusList(generics.ListAPIView):
             raise ValidationError(
                 {"date_range": f"Use a range of at most {self.MAX_RANGE_DAYS} days."}
             )
-        return (
-            EpisodeStatus.objects.select_related("show")
-            .filter(date__range=(date_from, date_to))
-            .order_by("date", "show__slug")
-        )
+        dates = (date_from, date_to)
+        episodes = {
+            (e.show_id, e.date): e
+            for e in EpisodeStatus.objects.select_related("show").filter(
+                date__range=dates
+            )
+        }
+        for gap in WinGap.objects.select_related("show").filter(
+            date__range=dates, win__isnull=True
+        ):
+            key = gap.show_id, gap.date
+            if gap.state == "open" and gap.reason != "postponed without new date":
+                episodes[key] = EpisodeStatus(
+                    show=gap.show, date=gap.date, status="under_review"
+                )
+            elif key in episodes:
+                episodes[key].sources = gap.public_sources
+        return sorted(episodes.values(), key=lambda e: (e.date, e.show.slug))
 
 
 class LeaderboardList(generics.ListAPIView):

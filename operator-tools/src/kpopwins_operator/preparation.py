@@ -16,7 +16,7 @@ from .matching import match_videos
 from .reddit import RedditClient, run_reddit_audit
 from .reddit_hydration import hydrate_youtube_ids, load_reddit_youtube_ids
 from .reddit_import import import_audit_links, load_audit_links
-from .registry import load_registry
+from .registry import CATALOGUE_SHOWS, load_registry
 from .review_batches import print_review_next_step, review_queue_counts
 from .youtube import YouTubeClient
 
@@ -38,6 +38,9 @@ def prepare_candidates(
     # Check prerequisites before refreshing the catalogue or consuming API calls.
     client = YouTubeClient(config, connection, session=session, sleep=sleep)
     registry = load_registry(config.channel_registry_path)
+    skipped = sorted(CATALOGUE_SHOWS - {entry.show_slug for entry in registry})
+    for slug in skipped:
+        print(f"{slug}: skipped, no verified YouTube channel", file=stdout)
     if not connection.execute(
         "SELECT 1 FROM youtube_channels WHERE is_active=1 LIMIT 1"
     ).fetchone():
@@ -64,6 +67,7 @@ def prepare_candidates(
         "version": 1,
         "started_at": timestamp,
         "catalogue_source": config.api_base_url,
+        "skipped_youtube_shows": skipped,
         "complete": False,
         "reddit_pending": include_reddit or previous.get("reddit_pending", False),
         "reddit_refresh_pending": refresh_indexes,

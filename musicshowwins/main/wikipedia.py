@@ -18,9 +18,11 @@ from typing import Any, Iterable
 import requests
 from bs4 import BeautifulSoup
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from main.cache_invalidation import request_refresh
 from main.models import (
     Artist,
     ArtistAlias,
@@ -32,9 +34,13 @@ from main.models import (
     SourceApproval,
     SourcePage,
     Win,
+    WinGap,
     normalize_key,
     normalize_text,
 )
+from main.results import Claim
+from main.results.calendar import LAUNCH
+from main.results.reconcile import HISTORY_END, reconcile, reviewed_row
 
 MIN_YEAR = 2014
 WIKIMEDIA_API = "https://en.wikipedia.org/w/api.php"
@@ -234,6 +240,7 @@ class PageReconciliation:
     conflicts: int = 0
     missing_legacy: int = 0
     episodes_changed: int = 0
+    pending: int = 0
     addition_candidates: list[dict[str, str]] | None = None
     conflict_candidates: list[dict[str, Any]] | None = None
     missing_legacy_candidates: list[dict[str, str]] | None = None
@@ -277,6 +284,7 @@ class PageReport:
     missing_legacy: int = 0
     episodes: int = 0
     episodes_changed: int = 0
+    pending: int = 0
     failure: str | None = None
     addition_candidates: list[dict[str, str]] | None = None
     conflict_candidates: list[dict[str, Any]] | None = None
@@ -304,6 +312,7 @@ class PageReport:
             "missing_legacy": self.missing_legacy,
             "episodes": self.episodes,
             "episodes_changed": self.episodes_changed,
+            **({"pending": self.pending} if self.pending else {}),
             "failure": self.failure,
             "addition_candidates": list(self.addition_candidates),
             "conflict_candidates": list(self.conflict_candidates),
@@ -360,16 +369,22 @@ def source_title(show_slug: str, year: int) -> str:
         return "Show Champion"
     if show_slug == "music-bank":
         return f"List of Music Bank Chart winners ({year})"
+    if show_slug == "show-k-pop":
+        if year < 2026:
+            raise ValueError("SHOW K-POP launched in 2026")
+        return f"List of Show K-Pop Chart winners ({year})"
     raise ValueError(f"Unknown music show slug: {show_slug}")
 
 
 def source_specs(shows: Iterable[str], years: Iterable[int]) -> list[SourceSpec]:
     """Build deterministic show/year targets for a sync run."""
 
+    target_years = sorted(set(years))
     return [
         SourceSpec(show_slug=slug, year=year, title=source_title(slug, year))
         for slug in sorted(set(shows))
-        for year in sorted(set(years))
+        for year in target_years
+        if slug != "show-k-pop" or year >= 2026
     ]
 
 
@@ -1004,9 +1019,11 @@ class WikipediaImporter:
         candidates: list[WinCandidate],
         episodes: list[EpisodeCandidate],
         run: ImportRun,
+        reviewed: bool,
     ) -> PageReconciliation:
         result = PageReconciliation()
         with transaction.atomic():
+            MusicShow.objects.select_for_update().get(pk=show.pk)
             source, _ = SourcePage.objects.select_for_update().get_or_create(
                 show=show,
                 year=spec.year,
@@ -1020,6 +1037,11 @@ class WikipediaImporter:
             )
 
             existing = self._existing_wins(show, spec.year)
+            monitored = set(
+                WinGap.objects.filter(show=show, date__year=spec.year).values_list(
+                    "date", flat=True
+                )
+            )
             expected: set[tuple[date, str, str]] = set()
             for source_candidate in candidates:
                 candidate = self._canonical_candidate(source_candidate)
@@ -1041,6 +1063,42 @@ class WikipediaImporter:
                     else None
                 )
                 conflicts = Win.objects.filter(show=show, date=candidate.date)
+                historical = reviewed_row(show, candidate) and (
+                    show.slug == "show-k-pop" or reviewed
+                )
+                if (
+                    not exact
+                    or candidate.date in monitored
+                    or candidate.date > HISTORY_END
+                ):
+                    decision = reconcile(
+                        show,
+                        candidate.date,
+                        [
+                            Claim(
+                                publisher="Wikipedia",
+                                kind="wikipedia",
+                                url=f"https://en.wikipedia.org/w/index.php?oldid={page.revision}",
+                                revision=page.revision,
+                                artist=candidate.artist,
+                                song=candidate.song,
+                            )
+                        ],
+                        source=source,
+                        history=historical,
+                        actor="Wikipedia",
+                    )
+                    if (
+                        not exact
+                        and decision.win_id
+                        and not any(w.date == candidate.date for w in existing)
+                    ):
+                        result.additions += 1
+                        result.addition_candidates.append(candidate.as_dict())
+                        continue
+                    if not exact and not decision.win_id:
+                        result.pending += 1
+                        continue
                 if song:
                     conflicts = conflicts.exclude(song=song)
                 if conflicts.exists():
@@ -1068,7 +1126,8 @@ class WikipediaImporter:
                         exact.source_page_id != source.pk
                         or exact.source_revision != page.revision
                     ):
-                        exact.source_type = Win.SourceType.WIKIPEDIA
+                        if exact.source_type != Win.SourceType.VERIFIED:
+                            exact.source_type = Win.SourceType.WIKIPEDIA
                         exact.source_page = source
                         exact.source_revision = page.revision
                         exact.save(
@@ -1079,21 +1138,6 @@ class WikipediaImporter:
                             )
                         )
                     continue
-                if artist is None:
-                    artist = Artist.objects.create(name=candidate.artist)
-                if song is None:
-                    song = Song.objects.create(artist=artist, title=candidate.song)
-                Win.objects.create(
-                    show=show,
-                    song=song,
-                    date=candidate.date,
-                    source_type=Win.SourceType.WIKIPEDIA,
-                    source_page=source,
-                    source_revision=page.revision,
-                )
-                EpisodeStatus.objects.filter(show=show, date=candidate.date).delete()
-                result.additions += 1
-                result.addition_candidates.append(candidate.as_dict())
 
             for win in existing:
                 key = (
@@ -1102,6 +1146,12 @@ class WikipediaImporter:
                     win.song.normalized_title,
                 )
                 if key not in expected:
+                    if (
+                        win.source_type == Win.SourceType.VERIFIED
+                        and not win.source_page_id
+                    ):
+                        result.pending += 1
+                        continue
                     result.missing_legacy += 1
                     result.missing_legacy_candidates.append(
                         {
@@ -1125,7 +1175,11 @@ class WikipediaImporter:
                             "page; it was retained."
                         ),
                     )
-            result.episodes_changed = self._apply_episodes(show, source, page, episodes)
+            result.episodes_changed = self._apply_episodes(
+                show, source, page, episodes, reviewed
+            )
+            if result.additions or result.episodes_changed:
+                request_refresh()
         result.sort_candidates()
         return result
 
@@ -1135,6 +1189,7 @@ class WikipediaImporter:
         source: SourcePage,
         page: RevisionPage,
         episodes: list[EpisodeCandidate],
+        reviewed: bool,
     ) -> int:
         """Record no-winner episodes; statuses missing from the source are kept."""
 
@@ -1151,25 +1206,33 @@ class WikipediaImporter:
         }
         changed = 0
         for episode in episodes:
-            if episode.date in won:
-                continue
             current = existing.get(episode.date)
-            if current and (current.status, current.label) == (
-                episode.status,
-                episode.label,
-            ):
+            if current and current.status == episode.status:
                 continue
-            EpisodeStatus.objects.update_or_create(
-                show=show,
-                date=episode.date,
-                defaults={
-                    "status": episode.status,
-                    "label": episode.label,
-                    "source_page": source,
-                    "source_revision": page.revision,
-                },
+            historical = (
+                reviewed and episode.date <= HISTORY_END and (show.slug != "show-k-pop")
             )
-            changed += 1
+            if historical and episode.date in won:
+                continue
+            decision = reconcile(
+                show,
+                episode.date,
+                [
+                    Claim(
+                        publisher="Wikipedia",
+                        kind="wikipedia",
+                        url=f"https://en.wikipedia.org/w/index.php?oldid={page.revision}",
+                        revision=page.revision,
+                        outcome=episode.status,
+                    )
+                ],
+                source=source,
+                actor="Wikipedia",
+                history=historical,
+                reason=episode.label,
+            )
+            if decision.state == "resolved" and decision.reason == episode.status:
+                changed += 1
         return changed
 
     def _dry_run_page(
@@ -1199,6 +1262,8 @@ class WikipediaImporter:
                 result.conflict_candidates.append(
                     self._conflict_candidate(candidate, existing_same_date)
                 )
+            elif not reviewed_row(show, candidate):
+                result.pending += 1
             else:
                 result.additions += 1
                 result.addition_candidates.append(candidate.as_dict())
@@ -1209,6 +1274,12 @@ class WikipediaImporter:
                 win.song.normalized_title,
             )
             if key not in candidate_keys:
+                if (
+                    win.source_type == Win.SourceType.VERIFIED
+                    and not win.source_page_id
+                ):
+                    result.pending += 1
+                    continue
                 result.missing_legacy += 1
                 result.missing_legacy_candidates.append(
                     {
@@ -1226,6 +1297,7 @@ class WikipediaImporter:
         shows: Iterable[str],
         years: Iterable[int],
         dry_run: bool = False,
+        reviewed_revision: str = "",
     ) -> ImportSummary:
         shows = list(shows)
         years = list(years)
@@ -1267,9 +1339,15 @@ class WikipediaImporter:
                 try:
                     revision_page = self.client.latest_revision(spec.title)
                     if (
+                        reviewed_revision
+                        and revision_page.revision != reviewed_revision
+                    ):
+                        raise WikipediaParseError("Revision changed since page review")
+                    if (
                         not dry_run
                         and approved
                         and source
+                        and not reviewed_revision
                         and source.latest_revision == revision_page.revision
                     ):
                         summary.pages_processed += 1
@@ -1285,6 +1363,10 @@ class WikipediaImporter:
                         continue
                     html = self.client.html_for_revision(revision_page)
                     parsed = parse_wikipedia_html(html, spec.year)
+                    if show.slug == "show-k-pop" and any(
+                        row.date < LAUNCH for row in (*parsed.wins, *parsed.episodes)
+                    ):
+                        raise WikipediaParseError("SHOW K-POP date before its launch")
                     candidates = _with_omitted_wins(
                         spec.show_slug,
                         spec.year,
@@ -1292,6 +1374,24 @@ class WikipediaImporter:
                     )
                     if dry_run or not approved:
                         reconciliation = self._dry_run_page(show, spec, candidates)
+                        if reviewed_revision and show.slug != "show-k-pop":
+                            existing = dict(
+                                EpisodeStatus.objects.filter(
+                                    show=show, date__year=spec.year
+                                ).values_list("date", "status")
+                            )
+                            won = {w.date for w in candidates}
+                            won.update(
+                                Win.objects.filter(
+                                    show=show, date__year=spec.year
+                                ).values_list("date", flat=True)
+                            )
+                            reconciliation.episodes_changed = sum(
+                                e.date <= HISTORY_END
+                                and e.date not in won
+                                and existing.get(e.date) != e.status
+                                for e in parsed.episodes
+                            )
                         unapproved = not approved
                         if unapproved:
                             summary.unapproved_pages += 1
@@ -1308,6 +1408,8 @@ class WikipediaImporter:
                                 status="unapproved" if unapproved else "processed",
                                 source_rows=len(candidates),
                                 episodes=len(parsed.episodes),
+                                episodes_changed=reconciliation.episodes_changed,
+                                pending=reconciliation.pending,
                                 exact_matches=reconciliation.exact_matches,
                                 additions=reconciliation.additions,
                                 conflicts=reconciliation.conflicts,
@@ -1323,7 +1425,13 @@ class WikipediaImporter:
                         continue
                     assert run is not None
                     reconciliation = self._apply_page(
-                        show, spec, revision_page, candidates, parsed.episodes, run
+                        show,
+                        spec,
+                        revision_page,
+                        candidates,
+                        parsed.episodes,
+                        run,
+                        bool(reviewed_revision),
                     )
                     summary.wins_added += reconciliation.additions
                     summary.conflicts_found += reconciliation.conflicts
@@ -1338,6 +1446,7 @@ class WikipediaImporter:
                             source_rows=len(candidates),
                             episodes=len(parsed.episodes),
                             episodes_changed=reconciliation.episodes_changed,
+                            pending=reconciliation.pending,
                             exact_matches=reconciliation.exact_matches,
                             additions=reconciliation.additions,
                             conflicts=reconciliation.conflicts,
@@ -1350,7 +1459,7 @@ class WikipediaImporter:
                         )
                     )
                     summary.pages_processed += 1
-                except (WikipediaError, ValueError) as exc:
+                except (WikipediaError, ValueError, ValidationError) as exc:
                     detail = f"{spec.show_slug}/{spec.year}: {exc}"
                     summary.failures.append(detail)
                     summary.page_reports.append(

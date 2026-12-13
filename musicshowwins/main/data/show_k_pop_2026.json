@@ -1,0 +1,73 @@
+{
+  "show": "show-k-pop",
+  "year": 2026,
+  "title": "Show K-Pop",
+  "revision_id": "1390208712",
+  "url": "https://en.wikipedia.org/w/index.php?oldid=1390208712",
+  "rows": [
+    {
+      "episode": 1,
+      "date": "2026-10-19",
+      "artist": "Soyeon",
+      "song": "I'm Gonna Toesa",
+      "source_artist": "Soyeon",
+      "source_song": "I'm Gonna Toesa"
+    },
+    {
+      "episode": 2,
+      "date": "2026-10-26",
+      "artist": "A2O Lite",
+      "song": "Neon",
+      "source_artist": "A2O Lite",
+      "source_song": "Neon"
+    },
+    {
+      "episode": 3,
+      "date": "2026-11-02",
+      "artist": "A2O Lite",
+      "song": "Neon",
+      "source_artist": "A2O Lite",
+      "source_song": "Neon"
+    },
+    {
+      "episode": 4,
+      "date": "2026-11-09",
+      "artist": "Illit",
+      "song": "You're Under Arrest",
+      "source_artist": "Illit",
+      "source_song": "You're Under Arrest"
+    },
+    {
+      "episode": 5,
+      "date": "2026-11-16",
+      "artist": "Illit",
+      "song": "You're Under Arrest",
+      "source_artist": "Illit",
+      "source_song": "You're Under Arrest"
+    },
+    {
+      "episode": 6,
+      "date": "2026-11-23",
+      "artist": "Illit",
+      "song": "You're Under Arrest",
+      "source_artist": "Illit",
+      "source_song": "You're Under Arrest"
+    },
+    {
+      "episode": 7,
+      "date": "2026-11-30",
+      "artist": "Tomorrow X Together",
+      "song": "Angel Bite",
+      "source_artist": "Tomorrow X Together",
+      "source_song": "Angel Bite"
+    },
+    {
+      "episode": 8,
+      "date": "2026-12-07",
+      "artist": "A2O Lite",
+      "song": "Neon",
+      "source_artist": "A2O Lite",
+      "source_song": "Neon"
+    }
+  ]
+}

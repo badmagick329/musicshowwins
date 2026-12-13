@@ -109,6 +109,7 @@ about official show branding.
 - Music Core: vivid orange;
 - Show Champion: teal;
 - The Show: sunflower yellow.
+- SHOW K-POP uses leaf green.
 
 Use show colors for compact text-only badges, table markers, filters, and small
 section accents. Music-show badges should not contain decorative leading dots.

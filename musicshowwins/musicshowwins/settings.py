@@ -1,5 +1,6 @@
 """Django settings for the music show wins project."""
 
+import json
 import os
 from pathlib import Path
 
@@ -18,6 +19,10 @@ WIKI_AGENT = os.environ.get(
     "KpopWins/0.1 (https://github.com/badmagick329/musicshowwins/issues)",
 )
 DB_HOST = os.environ.get("DB_HOST", "127.0.0.1")
+RESULT_CUTOVER = os.environ.get("RESULT_CUTOVER", "")
+RESULT_WINDOWS = json.loads(os.environ.get("RESULT_WINDOWS") or "{}")
+RESULT_GRACE_MINUTES = int(os.environ.get("RESULT_GRACE_MINUTES", "120"))
+YOUTRACK_TOKEN = os.environ.get("YOUTRACK_TOKEN", "")
 DISCORD_CORRECTIONS_WEBHOOK_URL = os.environ.get("DISCORD_CORRECTIONS_WEBHOOK_URL", "")
 
 

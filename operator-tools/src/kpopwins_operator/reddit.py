@@ -16,6 +16,7 @@ import requests
 
 from .config import Config
 from .manifest import write_atomic
+from .registry import CATALOGUE_SHOWS
 
 USER_AGENT = "KpopWinsOperator/0.1 (+https://github.com/badmagick329/musicshowwins)"
 REDDIT_INDEX_PAGE = "music-shows"
@@ -860,8 +861,6 @@ def run_reddit_audit(
     sleep: Callable[[float], None] = time.sleep,
     now: str | None = None,
 ) -> AuditOutcome:
-    from .registry import SUPPORTED_SHOWS
-
     client = RedditClient(
         config,
         session=session,
@@ -871,7 +870,10 @@ def run_reddit_audit(
         sleep=sleep,
     )
     timestamp = now or datetime.now(UTC).isoformat().replace("+00:00", "Z")
-    shows = [show] if show else sorted(SUPPORTED_SHOWS)
+    shows = [show] if show else sorted(REDDIT_SHOW_ARCHIVES)
+    skipped = [] if show else sorted(CATALOGUE_SHOWS.difference(REDDIT_SHOW_ARCHIVES))
+    for slug in skipped:
+        print(f"{slug}: skipped, no verified Reddit archive", file=stdout)
     state = _load_state(config)
 
     print(
@@ -1077,6 +1079,7 @@ def run_reddit_audit(
         "version": 1,
         "generated_at": timestamp,
         "collection_complete": not more_remaining,
+        "skipped_shows": skipped,
         "run_settings": {
             "show_filter": show,
             "max_pages": max_pages,

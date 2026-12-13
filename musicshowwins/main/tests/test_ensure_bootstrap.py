@@ -16,7 +16,7 @@ def test_completely_empty_archive_is_detected():
 @pytest.mark.django_db
 def test_first_run_restores_the_tracked_bootstrap():
     call_command("ensure_bootstrap")
-    assert MusicShow.objects.count() == 6
+    assert MusicShow.objects.count() == 7
     assert Artist.objects.count() == 283
     assert Song.objects.count() == 858
     assert Win.objects.count() == 2906

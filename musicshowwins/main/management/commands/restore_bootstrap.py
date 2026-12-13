@@ -55,6 +55,8 @@ class Command(BaseCommand):
                 )
                 for row in payload["shows"]
             }
+            # Keep the versioned six-show archive and its original IDs intact.
+            MusicShow.objects.create(slug="show-k-pop", name="SHOW K-POP", active=True)
             artists = {
                 row["name"]: Artist.objects.create(
                     name=row["name"], identity_key=normalize_key(row["name"])
@@ -117,7 +119,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Restored {len(payload['shows'])} shows, "
+                f"Restored {len(payload['shows'])} shows and registered SHOW K-POP, "
                 f"{len(payload['artists'])} artists, "
                 f"{len(payload['songs'])} songs and {len(payload['wins'])} wins; "
                 "created 12 reviewed discrepancy and 33 rejected undated issues."

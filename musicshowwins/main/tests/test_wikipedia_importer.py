@@ -74,7 +74,14 @@ def sync(show, client, *, year=2026, dry_run=False):
             defaults={"approved": True, "approved_by": "test"},
         )
     return WikipediaImporter(client).sync(
-        shows=[show.slug], years=[year], dry_run=dry_run
+        shows=[show.slug],
+        years=[year],
+        dry_run=dry_run,
+        reviewed_revision=client.revision
+        if not SourcePage.objects.filter(
+            show=show, year=year, latest_revision=client.revision
+        ).exists()
+        else "",
     )
 
 
@@ -402,16 +409,15 @@ def test_command_defaults_to_current_previous_year_and_active_shows(
     MusicShow.objects.create(slug="music-bank", name="Music Bank", active=True)
     MusicShow.objects.create(slug="inkigayo", name="Inkigayo", active=False)
 
-    class FixedDate:
-        @classmethod
-        def today(cls):
-            return date(2026, 8, 17)
-
     import main.management.commands.sync_wikipedia as command_module
 
     importer = CapturingImporter()
     monkeypatch.setattr(command_module, "WikipediaImporter", lambda: importer)
-    monkeypatch.setattr(command_module, "date", FixedDate)
+    monkeypatch.setattr(
+        command_module.timezone,
+        "now",
+        lambda: datetime(2025, 12, 31, 15, tzinfo=timezone.utc),
+    )
 
     call_command("sync_wikipedia")
 
@@ -706,18 +712,29 @@ def test_existing_source_page_without_approval_remains_denied(show):
 
 
 @pytest.mark.django_db
-def test_approved_source_can_write_after_manual_approval(show):
-    client = FakeClient(html=wins_html(("January 3", "TBA", "TBA")))
+def test_page_approval_alone_cannot_authorize_a_late_historical_addition(show):
+    client = FakeClient(html=wins_html(("January 2", "Alpha", "Song")))
     call_command("approve_wikipedia_source", show=show.slug, year=2026)
 
     summary = WikipediaImporter(client).sync(
         shows=[show.slug], years=[2026], dry_run=False
     )
 
-    assert summary.wins_added == 1
+    assert summary.wins_added == 0
     assert summary.unapproved_pages == 0
-    assert Win.objects.get().song.artist.name == "TBA"
+    assert not Win.objects.exists()
+    assert not Artist.objects.exists()
+    assert summary.page_reports[0].pending == 1
     assert SourceApproval.objects.get(show=show, year=2026).approved
+    mismatch = WikipediaImporter(client).sync(
+        shows=[show.slug], years=[2026], reviewed_revision="100"
+    )
+    assert mismatch.failures and not Win.objects.exists()
+    reviewed = WikipediaImporter(client).sync(
+        shows=[show.slug], years=[2026], reviewed_revision="101"
+    )
+    assert reviewed.wins_added == 1
+    assert Win.objects.get().song.artist.name == "Alpha"
 
 
 @pytest.mark.django_db

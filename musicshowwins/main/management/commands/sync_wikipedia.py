@@ -2,16 +2,19 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
-from datetime import date
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
+from django.utils import timezone
 
 from main.cache_invalidation import (
     CacheInvalidationError,
+    flush_refresh,
     invalidate_public_archive_cache,
+    request_refresh,
 )
 from main.models import MusicShow
+from main.results.calendar import KST
 from main.wikipedia import MIN_YEAR, WikipediaImporter
 
 SYNC_LOCK_ID = 543677702501096823
@@ -39,6 +42,10 @@ class Command(BaseCommand):
     help = "Synchronize music show wins from revisioned Wikipedia pages."
 
     def add_arguments(self, parser):
+        parser.add_argument(
+            "--reviewed-revision",
+            help="Approve a reviewed historical revision for one show and year.",
+        )
         parser.add_argument(
             "--skip-cache-refresh",
             action="store_true",
@@ -86,7 +93,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         years = options.get("years")
         if not years:
-            current_year = date.today().year
+            current_year = timezone.localdate(timezone=KST).year
             years = [current_year - 1, current_year]
         years = sorted(set(years))
         if any(year < MIN_YEAR for year in years):
@@ -103,15 +110,21 @@ class Command(BaseCommand):
         if unknown:
             raise CommandError("Unknown show slug(s): " + ", ".join(unknown))
 
+        review = options["reviewed_revision"]
+        if review and (len(shows) != 1 or len(years) != 1 or not review.isdecimal()):
+            raise CommandError("Specify one show, year and numeric reviewed revision.")
         with wikipedia_sync_lock():
             summary = WikipediaImporter().sync(
                 shows=shows,
                 years=years,
                 dry_run=options["dry_run"],
+                **({"reviewed_revision": review} if review else {}),
             )
         if not options["dry_run"] and not options["skip_cache_refresh"]:
             try:
-                invalidate_public_archive_cache()
+                if summary.wins_added:
+                    request_refresh()
+                flush_refresh(invalidate_public_archive_cache)
             except CacheInvalidationError as exc:
                 raise CommandError(str(exc)) from exc
         if options["format"] == "json":
@@ -135,7 +148,8 @@ class Command(BaseCommand):
                     f"conflicts={report.conflicts}; "
                     f"missing_legacy={report.missing_legacy}; "
                     f"episodes={report.episodes}; "
-                    f"episodes_changed={report.episodes_changed}"
+                    f"episodes_changed={report.episodes_changed}; "
+                    f"pending={report.pending}"
                 )
                 if report.failure:
                     details += f"; failure={report.failure}"
@@ -173,6 +187,7 @@ class Command(BaseCommand):
             or summary.conflicts_found
             or summary.missing_legacy
             or summary.unapproved_pages
+            or any(p.pending for p in summary.page_reports)
         ):
             raise CommandError(
                 "Strict reconciliation failed: additions, conflicts or missing "

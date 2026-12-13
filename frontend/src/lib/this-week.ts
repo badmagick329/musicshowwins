@@ -3,15 +3,24 @@ import type { ArchiveWeek, EpisodeStatus, Show, Win } from "@/lib/api-shared";
 // Regular broadcast days (ISO weekday, Monday = 1). Specials on other days still
 // appear under their show because slots match by show, not by date.
 export const BROADCAST_SCHEDULE = [
-  { slug: "the-show", weekday: 2 },
-  { slug: "show-champion", weekday: 3 },
-  { slug: "m-countdown", weekday: 4 },
-  { slug: "music-bank", weekday: 5 },
-  { slug: "music-core", weekday: 6 },
-  { slug: "inkigayo", weekday: 7 },
+  { slug: "show-k-pop", name: "SHOW K-POP", weekday: 1, day: "Monday" },
+  { slug: "the-show", name: "The Show", weekday: 2, day: "Tuesday" },
+  { slug: "show-champion", name: "Show Champion", weekday: 3, day: "Wednesday" },
+  { slug: "m-countdown", name: "M Countdown", weekday: 4, day: "Thursday" },
+  { slug: "music-bank", name: "Music Bank", weekday: 5, day: "Friday" },
+  { slug: "music-core", name: "Show! Music Core", weekday: 6, day: "Saturday" },
+  { slug: "inkigayo", name: "Inkigayo", weekday: 7, day: "Sunday" },
 ] as const;
 
-export type WeekSlot = { slug: string; name: string; date: string; status: "won" | "upcoming" | "no-result" | EpisodeStatus["status"]; wins: Win[] };
+// A song spanning a schedule change could win on any chart active during the run.
+export function chartActive(slug: string, start: string, end = start) {
+  if (end < "2014-01-01") return false;
+  if (slug === "show-k-pop") return end >= "2026-10-19";
+  if (slug === "music-core") return start < "2015-11-15" || end > "2017-04-21";
+  return true;
+}
+
+export type WeekSlot = { slug: string; name: string; date: string; status: "won" | "upcoming" | "no-result" | EpisodeStatus["status"]; wins: Win[]; sources?: EpisodeStatus["sources"] };
 
 /** Broadcast weeks follow Korean dates, not the server's timezone. */
 export function koreaToday(now = new Date()) {
@@ -30,9 +39,9 @@ export function weekStart(date: string) {
 }
 
 /** The current week once it has a result; otherwise the latest week that does, so the section is never empty. */
-export function chooseWeek(today: string, currentWins: Win[], latestWins: Win[]): ArchiveWeek {
+export function chooseWeek(today: string, currentWins: Win[], latestWins: Win[], episodes: EpisodeStatus[] = []): ArchiveWeek {
   const start = weekStart(today);
-  if (currentWins.length || !latestWins.length) return { start, end: addDays(start, 6), current: true, wins: currentWins, episodes: [] };
+  if (currentWins.length || episodes.length || !latestWins.length) return { start, end: addDays(start, 6), current: true, wins: currentWins, episodes };
   const latestStart = weekStart(latestWins.reduce((latest, win) => (win.date > latest ? win.date : latest), latestWins[0].date));
   const end = addDays(latestStart, 6);
   return { start: latestStart, end, current: false, wins: latestWins.filter((win) => win.date >= latestStart && win.date <= end), episodes: [] };
@@ -45,8 +54,8 @@ export function buildWeek(week: ArchiveWeek, shows: Show[], today: string): Week
     const episode = week.episodes.find((item) => item.show === slug);
     const date = wins[0]?.date ?? episode?.date ?? addDays(week.start, weekday - 1);
     const status = wins.length ? "won" : episode ? episode.status : date >= today ? "upcoming" : "no-result";
-    return { slug, name: names.get(slug)!, date, status, wins };
-  });
+    return { slug, name: names.get(slug)!, date, status, wins, sources: episode?.sources } satisfies WeekSlot;
+  }).filter((slot) => chartActive(slot.slug, slot.date));
 }
 
 // Worded to stay true for every source label the status was classified from.
@@ -54,6 +63,9 @@ export const EPISODE_STATUS_TEXT: Record<EpisodeStatus["status"], string> = {
   not_aired: "No broadcast",
   special: "Special episode, no winner",
   no_winner: "No winner announced",
+  under_review: "Result under review",
+  postponed: "Postponed",
+  cancelled: "Cancelled",
 };
 
 export function formatWeekRange(start: string, end: string) {

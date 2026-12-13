@@ -113,7 +113,7 @@ def wins_queryset(*, with_song_totals: bool = False, **filters):
             )
         )
     )
-    queryset = Win.objects.select_related("show").prefetch_related(
+    queryset = Win.objects.select_related("show", "result").prefetch_related(
         Prefetch(
             "references",
             queryset=WinReference.objects.filter(

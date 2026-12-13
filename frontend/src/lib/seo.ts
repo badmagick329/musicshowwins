@@ -6,7 +6,7 @@ export const siteName = "KpopWins";
 // subject first, ": " before a qualifier, " (Page N)" for pagination, and the
 // brand suffix added only by the root layout template.
 export const homeTitle = "K-pop Music Show Wins This Week & Artist Rankings";
-export const siteDescription = "Every K-pop music show win since 2014 from Inkigayo, Music Bank, M Countdown and more, with artist and song rankings.";
+export const siteDescription = "Explore recorded K-pop music show wins since 2014, artist and song rankings, and weekly results from seven shows.";
 
 export function pageMetadata({ title, description, path, indexable = true }: { title: string; description: string; path: string; indexable?: boolean }): Metadata {
   return {

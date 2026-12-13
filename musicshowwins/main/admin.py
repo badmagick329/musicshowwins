@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Any
 
 from django import forms
 from django.contrib import admin
-from django.db import transaction
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.http import Http404
+from django.shortcuts import redirect
+from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
@@ -22,10 +27,13 @@ from main.models import (
     SourceApproval,
     SourcePage,
     Win,
+    WinGap,
     WinMoment,
     WinReference,
 )
 from main.moment_io import validate_selected_citations
+from main.results.calendar import KST
+from main.results.review import ReviewForm
 
 
 class WinMomentAdminForm(forms.ModelForm):
@@ -98,12 +106,24 @@ class ArtistAliasAdmin(admin.ModelAdmin):
     search_fields = ("alias", "normalized_name", "artist__name")
 
 
+class CatalogueResultAdmin(admin.ModelAdmin):
+    """Keep raw results out of the review path, including bulk deletes."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(EpisodeStatus)
-class EpisodeStatusAdmin(admin.ModelAdmin):
+class EpisodeStatusAdmin(CatalogueResultAdmin):
     list_display = ("date", "show", "status", "label")
     list_filter = ("show", "status")
     date_hierarchy = "date"
-    readonly_fields = ("source_page", "source_revision")
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(RetiredArtistSlug)
@@ -136,7 +156,16 @@ class WinReferenceInline(admin.TabularInline):
 
 
 @admin.register(Win)
-class WinAdmin(admin.ModelAdmin):
+class WinAdmin(CatalogueResultAdmin):
+    readonly_fields = (
+        "show",
+        "date",
+        "song",
+        "source_type",
+        "source_page",
+        "source_revision",
+        "online_only",
+    )
     list_display = (
         "date",
         "show",
@@ -154,6 +183,88 @@ class WinAdmin(admin.ModelAdmin):
         super().save_formset(request, form, formset, change)
         if formset.model is WinReference:
             transaction.on_commit(invalidate_public_archive_cache)
+
+    def save_model(self, request, obj, form, change):
+        # Inline reference edits must never write back a stale winner.
+        if "performed" in form.changed_data:
+            obj.save(update_fields=["performed"])
+
+
+class GapAge(admin.SimpleListFilter):
+    title = "time since expected result"
+    parameter_name = "age"
+
+    def lookups(self, request, model_admin):
+        return (("day", "At least 24 hours"), ("week", "At least 7 days"))
+
+    def queryset(self, request, queryset):
+        days = {"day": 1, "week": 7}.get(self.value())
+        if days:
+            return queryset.filter(
+                expected_at__lte=timezone.now() - timedelta(days=days)
+            )
+        return queryset
+
+
+@admin.register(WinGap)
+class WinGapAdmin(CatalogueResultAdmin):
+    list_display = (
+        "date",
+        "show",
+        "state",
+        "reason",
+        "expected_kst",
+        "last_checked",
+        "issue_id",
+        "delivery_pending",
+        "delivery_error",
+    )
+    list_filter = ("state", "show", "date", "reason", GapAge, "delivery_pending")
+    list_select_related = ("show",)
+    date_hierarchy = "date"
+
+    @admin.display(description="Expected (KST)", ordering="expected_at")
+    def expected_kst(self, obj):
+        return obj.expected_at.astimezone(KST).strftime("%Y-%m-%d %H:%M")
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        gap = self.get_object(request, object_id)
+        if not gap:
+            raise Http404
+        can_review = self.has_change_permission(request, gap)
+        if not self.has_view_or_change_permission(request, gap) or (
+            request.method == "POST" and not can_review
+        ):
+            raise PermissionDenied
+        form = ReviewForm(gap, request.POST if request.method == "POST" else None)
+        if form.is_valid():
+            try:
+                result = form.apply(request.user.get_username())
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            except IntegrityError:
+                form.add_error(None, "Catalogue conflict. Reload and check identities.")
+            else:
+                self.message_user(request, f"Saved {result.state} · {result.reason}")
+                return redirect("admin:main_wingap_change", gap.pk)
+        lookup = {"show": gap.show, "date": gap.date}
+        return TemplateResponse(
+            request,
+            "admin/main/wingap/review.html",
+            {
+                **self.admin_site.each_context(request),
+                "opts": self.opts,
+                "title": str(gap),
+                "gap": gap,
+                "form": form if can_review else None,
+                "record": Win.objects.filter(**lookup).first()
+                or EpisodeStatus.objects.filter(**lookup).first(),
+                "claims": gap.evidence.select_related("matched_song__artist").order_by(
+                    "-pk"
+                ),
+                "decisions": gap.decisions.order_by("-pk"),
+            },
+        )
 
 
 @admin.register(WinReference)

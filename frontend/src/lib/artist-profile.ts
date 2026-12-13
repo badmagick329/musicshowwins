@@ -42,11 +42,11 @@ export function debutFact(artist: Pick<ArtistDetail, "name" | "debut" | "debut_s
     const debuted = solo ? "made their solo debut" : "debuted";
     return { kind: "before-record", sentence: `${name} ${debuted} in ${debut.slice(0, 4)}, before this record begins in ${RECORD_START_YEAR}, so any earlier wins are not listed.` };
   }
-  if (!earliestWin) return null;
+  if (!earliestWin || earliestWin.date.startsWith("2014") || earliestWin.date < debut || earliestWin.review_status === "under_review") return null;
   const when = debut.length === 10 ? `, ${timeBetween(debut, earliestWin.date)} after their ${noun} ${formatDebut(debut)}` : `, after their ${noun} ${formatDebut(debut)}`;
   return {
     kind: "first-win",
-    sentence: `${possessive(name)} first win on the six major music shows was “${earliestWin.song.title}” on ${earliestWin.show.name}, ${formatDate(earliestWin.date)}${when}.`,
+    sentence: `${possessive(name)} first recorded music show win was “${earliestWin.song.title}” on ${earliestWin.show.name}, ${formatDate(earliestWin.date)}${when}.`,
   };
 }
 

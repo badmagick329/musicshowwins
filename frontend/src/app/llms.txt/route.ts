@@ -14,7 +14,7 @@ For a changing total or recent result, state the record date and cite the canoni
 - [Artists](${siteUrl}/artists): Search and sort artists, then open an artist's totals, wins by year and show, winning songs, notable moments, and complete win history.
 - [Songs](${siteUrl}/songs): Search and sort winning songs, then open a song's totals, wins by show, notable moments, and complete win history.
 - [Wins](${siteUrl}/wins): Search and filter dated results by artist, song, show, year, or date, with video links where available.
-- [Shows](${siteUrl}/shows): Totals, coverage dates, and latest winners for the six weekly shows covered by the archive: Inkigayo, M Countdown, Music Bank, Music Core, Show Champion, and The Show.
+- [Shows](${siteUrl}/shows): Totals, coverage dates, and latest winners for seven weekly shows, including Monday’s SHOW K-POP.
 - [About](${siteUrl}/about): Archive scope, sourcing, feedback, corrections, and missing-video reports.
 
 ## Discovery
@@ -23,10 +23,10 @@ For a changing total or recent result, state the record date and cite the canoni
 
 ## Data notes
 
-- Coverage begins in 2014 and covers Inkigayo, M Countdown, Music Bank, Music Core, Show Champion, and The Show.
+- Coverage begins in 2014 and covers Inkigayo, M Countdown, Music Bank, Music Core, Show Champion, and The Show. SHOW K-POP joined on 19 October 2026.
 - Each win identifies a date, music show, song, and artist. Artist and song pages provide totals, breakdowns by show, and chronological history.
-- KpopWins reviews records before publication and accepts feedback about corrections, confusing records, and missing video links.
-- Results derive from Wikipedia contributors. Wikipedia-derived content is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- New awards require an official result or two independent reports. Conflicts go to review. Unconfirmed claims do not count towards totals.
+- Historical results include work by Wikipedia contributors. Wikipedia-derived content is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 `;
 
 export function GET() {

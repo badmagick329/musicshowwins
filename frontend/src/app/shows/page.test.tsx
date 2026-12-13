@@ -21,6 +21,15 @@ const show = {
 describe("ShowsPage", () => {
   beforeEach(() => getShows.mockReset());
 
+  it("lists Monday before Friday and links to the new show's archive", async () => {
+    const monday = { ...show, id: 7, slug: "show-k-pop", name: "SHOW K-POP", first_win_date: "2026-10-19" };
+    getShows.mockResolvedValue({ results: [show, monday] });
+    const html = renderToStaticMarkup(await ShowsPage());
+    expect(html).toContain('href="/wins?show=show-k-pop#wins-results-title"');
+    expect(html).toContain("Monday");
+    expect(html.indexOf("Monday")).toBeLessThan(html.indexOf("Friday"));
+  });
+
   it("renders show coverage and archive links", async () => {
     getShows.mockResolvedValue({ count: 1, next: null, previous: null, results: [show] });
     const html = renderToStaticMarkup(await ShowsPage());

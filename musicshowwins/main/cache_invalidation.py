@@ -3,6 +3,20 @@ from __future__ import annotations
 import requests
 from django.conf import settings
 
+from main.models import ArchiveRefresh
+
+
+def request_refresh():
+    ArchiveRefresh.objects.update_or_create(pk=1)
+
+
+def flush_refresh(callback=None):
+    pending = ArchiveRefresh.objects.first()
+    if pending:
+        (callback or invalidate_public_archive_cache)()
+        # Leave a request made during the HTTP calls for the next pass.
+        ArchiveRefresh.objects.filter(requested_at=pending.requested_at).delete()
+
 
 class CacheInvalidationError(RuntimeError):
     pass

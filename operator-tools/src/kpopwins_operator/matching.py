@@ -206,6 +206,9 @@ def match_videos(
     sql += " ORDER BY wins.win_date, wins.show_slug, video.published_at, video.video_id"
     counts = MatchCounts()
     for row in connection.execute(sql, parameters):
+        # A stale verified channel in SQLite cannot extend the current registry.
+        if row["show_slug"] not in by_show:
+            continue
         win_date = date.fromisoformat(row["win_date"])
         publication_date = _publication_date(row["published_at"])
         counts.considered += 1

@@ -82,13 +82,15 @@ export const getShows = () => serverRequestPage<Show>("/shows");
 export async function warmCanonicalArchivePages() {
   const today = archiveToday();
   const currentYear = today.slice(0, 4);
+  const week = currentWeekParams();
   await warmArchive(() => Promise.all([
     serverRequestPage<ArtistLeaderboardRow>("/leaderboards/artists", { limit: 5, date_from: `${currentYear}-01-01`, date_to: today }),
     serverRequestPage<SongLeaderboardRow>("/leaderboards/songs", { limit: 5, date_from: `${currentYear}-01-01`, date_to: today }),
     serverRequestPage<ArtistLeaderboardRow>("/leaderboards/artists", { date_from: `${currentYear}-01-01`, date_to: today, page: 1 }),
     serverRequestPage<SongLeaderboardRow>("/leaderboards/songs", { date_from: `${currentYear}-01-01`, date_to: today, page: 1 }),
     serverRequestPage<Win>("/wins", { page: 1 }),
-    serverRequestPage<Win>("/wins", currentWeekParams()),
+    serverRequestPage<Win>("/wins", week),
+    serverRequestPage<EpisodeStatus>("/episodes", { date_from: week.date_from, date_to: week.date_to }),
     getShows(),
     getArtists(),
     getSongs(),
@@ -110,23 +112,25 @@ function currentWeekParams(today = koreaToday()) {
 
 export async function getHomeData(search = "", rankingsPeriod: "year" | "all-time" = "year", today = archiveToday(), koreaDate = koreaToday()): Promise<HomeData> {
   const rankingDates: Record<string, string> = rankingsPeriod === "year" ? { date_from: `${today.slice(0, 4)}-01-01`, date_to: today } : {};
-  const [artists, songs, currentWins, latestWins, shows, artistResults] = await Promise.all([
+  const { date_from, date_to } = currentWeekParams(koreaDate);
+  const [artists, songs, currentWins, latestWins, shows, currentEpisodes, artistResults] = await Promise.all([
     safePage<ArtistLeaderboardRow>("Artist leaderboard", "/leaderboards/artists", { limit: 5, ...rankingDates }),
     safePage<SongLeaderboardRow>("Song leaderboard", "/leaderboards/songs", { limit: 5, ...rankingDates }),
     safePage<Win>("This week", "/wins", currentWeekParams(koreaDate)),
     safePage<Win>("Latest results", "/wins", { page: 1 }),
     safePage<Show>("Music shows", "/shows"),
+    safePage<EpisodeStatus>("Episode status", "/episodes", { date_from, date_to }),
     search.trim() ? safePage<Artist>("Artist search", "/artists", { search: search.trim(), ordering: artistOrderings.wins, page: 1 }) : Promise.resolve({ page: { count: 0, next: null, previous: null, results: [] } as ApiPage<Artist>, error: undefined }),
   ]);
-  const chosen = chooseWeek(koreaDate, currentWins.page.results, latestWins.page.results);
-  const episodes = await safePage<EpisodeStatus>("Episode status", "/episodes", { date_from: chosen.start, date_to: chosen.end });
+  const chosen = chooseWeek(koreaDate, currentWins.page.results, latestWins.page.results, currentEpisodes.page.results);
+  const previous = chosen.current ? null : await safePage<EpisodeStatus>("Episode status", "/episodes", { date_from: chosen.start, date_to: chosen.end });
   return {
     artists: artists.page.results,
     songs: songs.page.results,
-    week: { ...chosen, episodes: episodes.page.results },
+    week: previous ? { ...chosen, episodes: previous.page.results } : chosen,
     shows: shows.page.results,
     artistResults: artistResults.page.results.slice(0, 8),
     artistResultCount: artistResults.page.count,
-    errors: [artists.error, songs.error, currentWins.error, latestWins.error, shows.error, artistResults.error, episodes.error].filter((error): error is string => Boolean(error)),
+    errors: [artists.error, songs.error, currentWins.error, latestWins.error, shows.error, artistResults.error, currentEpisodes.error, previous?.error].filter((error): error is string => Boolean(error)),
   };
 }

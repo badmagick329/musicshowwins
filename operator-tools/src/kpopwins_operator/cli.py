@@ -26,7 +26,7 @@ from .manifest import ManifestError, approved_document, serialize_document, writ
 from .matching import match_videos
 from .preparation import prepare_candidates
 from .presence import build_presence, serialize_presence
-from .reddit import RedditError, run_reddit_audit
+from .reddit import REDDIT_SHOW_ARCHIVES, RedditError, run_reddit_audit
 from .reddit_hydration import (
     RedditHydrationError,
     hydrate_youtube_ids,
@@ -39,7 +39,7 @@ from .reddit_import import (
     import_audit_links,
     load_audit_links,
 )
-from .registry import SUPPORTED_SHOWS, RegistryError, load_registry
+from .registry import CATALOGUE_SHOWS, SUPPORTED_SHOWS, RegistryError, load_registry
 from .review_batches import (
     apply_batch,
     batch_directory,
@@ -178,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser = reddit_commands.add_parser(
         "audit", help="Audit r/kpop wiki episode winners without changing state"
     )
-    audit_parser.add_argument("--show", choices=sorted(SUPPORTED_SHOWS))
+    audit_parser.add_argument("--show", choices=sorted(CATALOGUE_SHOWS))
     audit_parser.add_argument("--max-pages", type=_positive_integer, default=100)
     audit_parser.add_argument("--refresh-indexes", action="store_true")
     audit_parser.add_argument("--output")
@@ -344,6 +344,14 @@ def main(
     _configure_utf8(output)
     _configure_utf8(errors)
     args = build_parser().parse_args(argv)
+    # A targeted skip must leave a previous full audit intact for reviewers.
+    if getattr(args, "show", None) in CATALOGUE_SHOWS:
+        if args.command == "reddit" and args.show not in REDDIT_SHOW_ARCHIVES:
+            print(f"{args.show}: skipped, no verified Reddit archive", file=output)
+            return 0
+        if args.command == "youtube" and args.show not in SUPPORTED_SHOWS:
+            print(f"{args.show}: skipped, no verified YouTube channel", file=output)
+            return 0
     try:
         config = load_config(environ)
         if args.command == "init":

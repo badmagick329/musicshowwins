@@ -68,10 +68,18 @@ uv run kpopwins-operator reddit audit --output .ignore/operator-tools/reports/re
 
 Behavior:
 
-- The command reads the r/kpop music-show wiki index and the six show archive
+- The command reads the r/kpop music-show wiki index and the six verified archive
   pages through the OAuth API (`GET /r/kpop/wiki/{page}`); the show slugs map to
   archive paths through the explicit `REDDIT_SHOW_ARCHIVES` mapping in
   `kpopwins_operator/reddit.py`. Edit that constant if Reddit renames an archive.
+- The catalogue includes Arirang SHOW K-POP (`show-k-pop`). Its footage
+  discovery is skipped until the programme's archive and channel are verified.
+  The Simply K-Pop archive belongs to a different programme. A targeted
+  `reddit audit` or `youtube match` for SHOW K-POP reports the skip without
+  replacing the previous report. Full runs record `skipped_shows` in the
+  Reddit audit and `skipped_youtube_shows` in `prepare.json`. Completion
+  covers the mapped sources. See [Reddit leads](WORKFLOW.md#reddit-leads)
+  when an episode names a winner missing from the catalogue.
 - Wiki links are normalized across relative, absolute, old-Reddit, and
   current-Reddit forms and deduplicated. Only structured episode pages whose
   final path component is an eight-digit date such as `20240628` are collected;

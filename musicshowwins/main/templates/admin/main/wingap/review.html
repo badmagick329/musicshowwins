@@ -1,0 +1,90 @@
+{% extends "admin/base_site.html" %}
+{% load tz static %}
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> ›
+  <a href="{% url 'admin:main_wingap_changelist' %}">Win gaps</a> › {{ gap }}
+</div>
+{% endblock %}
+{% block content %}
+{% timezone "Asia/Seoul" %}
+<div class="module">
+  <h2>{{ gap.reason }} · Episode {{ gap.episode|default:"unknown" }}</h2>
+  <p>Expected {{ gap.expected_at|date:"Y-m-d H:i" }} KST
+    {% if gap.rescheduled_to %} · Rescheduled to {{ gap.rescheduled_to|date:"Y-m-d" }}{% endif %}</p>
+  <p>Public record <strong>{{ record|default:"No record" }}</strong>
+    {% if record.online_only %} · Online award{% endif %}</p>
+  <p>YouTrack
+    {% if gap.issue_id %}<a href="https://badmagick.youtrack.cloud/issue/{{ gap.issue_id }}">{{ gap.issue_id }}</a>{% else %}Unlinked{% endif %}
+    {% if gap.delivery_pending %} · Queued{% endif %}
+    {% if gap.delivery_error %} · {{ gap.delivery_error }} ({{ gap.delivery_attempts }} attempts) · Retry {{ gap.retry_at|date:"Y-m-d H:i" }} KST{% endif %}
+  </p>
+</div>
+<div class="module">
+  <h2>Latest source checks</h2>
+  <table>
+    <thead><tr><th>Source</th><th>Checked</th><th>Result</th></tr></thead>
+    {% for source, check in gap.checks.items %}
+      <tr><td>{{ source }}</td><td>{{ check.at }}</td><td>{{ check.status }}</td></tr>
+    {% empty %}<tr><td>No checks recorded</td></tr>{% endfor %}
+  </table>
+</div>
+<div class="module">
+  <h2>Evidence · external claims</h2>
+  <table>
+    <thead><tr><th>Claim</th><th>Source</th><th>Observed (KST)</th><th>Outcome</th><th>Credit</th><th>Catalogue match</th></tr></thead>
+    {% for e in claims %}
+    <tr>
+      <td>#{{ e.pk }} {% if not e.current %}superseded{% endif %}</td>
+      <td>{% if e.url|slice:":8" == "https://" %}<a href="{{ e.url }}" rel="noreferrer noopener">{{ e.publisher }}</a>{% else %}{{ e.publisher }}{% endif %}
+        · {{ e.kind }} {{ e.origin }} {{ e.revision }}</td>
+      <td>{{ e.observed_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ e.outcome }}{% if e.online_only %} · online only{% endif %}</td>
+      <td>{{ e.artist }} {{ e.song }}</td>
+      <td>{{ e.matched_song|default:"—" }}</td>
+    </tr>
+    {% empty %}<tr><td>No evidence recorded</td></tr>{% endfor %}
+  </table>
+</div>
+{% if form %}
+<form method="post">
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    <h2>Review this date</h2>
+    <p>Verify the Korean date and identity against one official result or two independent reports.
+      A missed broadcast can still have an online award. Attaching evidence can publish a verified result.</p>
+    <p>Escalate an existing winner change using the catalogue correction procedure in
+      <code>.ignore/docs/context/catalogue-merges.md</code>.</p>
+    {{ form.non_field_errors }}
+    {{ form.version.errors }}{{ form.version }}
+    {% for field in form.visible_fields %}
+      <div class="form-row">
+        {{ field.errors }}
+        {{ field.label_tag }} {{ field }}
+        {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </fieldset>
+  <div class="submit-row"><input class="default" type="submit" value="Save review"></div>
+</form>
+{% endif %}
+<div class="module">
+  <h2>Decision history</h2>
+  <table>
+    <thead><tr><th>When (KST)</th><th>By</th><th>Action</th><th>Prior</th><th>Decision</th><th>Reason</th></tr></thead>
+    {% for d in decisions %}
+    <tr>
+      <td>{{ d.at|date:"Y-m-d H:i" }}</td><td>{{ d.actor }}</td>
+      <td>{{ d.decision.action|default:"Collection" }}</td>
+      <td>{{ d.prior.state }} · {{ d.prior.reason }} {% if d.prior.win %}win #{{ d.prior.win }}{% endif %}</td>
+      <td>{{ d.decision.state }} · {{ d.decision.reason }} {% if d.decision.win %}win #{{ d.decision.win }}{% endif %}</td>
+      <td>{{ d.reason }}</td>
+    </tr>
+    {% empty %}<tr><td>No decisions recorded</td></tr>{% endfor %}
+  </table>
+</div>
+{% endtimezone %}
+{% endblock %}

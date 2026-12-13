@@ -24,7 +24,7 @@ import { generateMetadata as artistMetadata } from "./artists/[slug]/page";
 import { generateMetadata as songMetadata } from "./songs/[id]/page";
 
 const staticRoutes = [
-  [showsMetadata, "Korean Music Shows: Latest Winners", "See the latest winner and full results for each of the six weekly shows covered by KpopWins."],
+  [showsMetadata, "Korean Music Shows: Latest Winners", "See the latest winner and full results for each of the seven weekly shows covered by KpopWins."],
   [aboutMetadata, "About", "KpopWins records K-pop music show wins from 2014 onward. Share feedback and suggestions for the archive."],
 ] as const;
 
@@ -42,7 +42,7 @@ describe("page metadata", () => {
       default: "K-pop Music Show Wins This Week & Artist Rankings | KpopWins",
       template: "%s | KpopWins",
     });
-    expect(rootMetadata.description).toBe("Every K-pop music show win since 2014 from Inkigayo, Music Bank, M Countdown and more, with artist and song rankings.");
+    expect(rootMetadata.description).toBe("Explore recorded K-pop music show wins since 2014, artist and song rankings, and weekly results from seven shows.");
     expect(rootMetadata.openGraph).toMatchObject({
       title: "K-pop Music Show Wins This Week & Artist Rankings | KpopWins",
       description: rootMetadata.description,

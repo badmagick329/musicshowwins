@@ -26,6 +26,7 @@ const showLabels: Record<string, string> = {
   "music-core": "Music Core",
   "show-champion": "Show Champion",
   "the-show": "The Show",
+  "show-k-pop": "SHOW K-POP",
 };
 
 export function ShowBadge({ slug, name, className }: { slug: string; name?: string; className?: string }) {
@@ -47,12 +48,11 @@ export function Metric({ label, value }: { label: string; value: React.ReactNode
   return <div className="min-w-0 bg-card p-4"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-heading text-xl font-bold tabular-nums sm:text-2xl">{value}</dd></div>;
 }
 
-// At most six shows exist, so one compact row replaces a tall two-column table.
 // Cells draw their own outlines (overlapping across the 1px gap) so unused tracks
 // stay page-coloured when an artist has won on fewer shows.
 export function ShowWinsStrip({ shows, label }: { shows: { id: number; slug: string; name: string; wins: number }[]; label: string }) {
   return (
-    <ul aria-label={label} className="grid grid-cols-2 gap-px p-px sm:grid-cols-3 lg:grid-cols-6">
+    <ul aria-label={label} className="grid grid-cols-2 gap-px p-px sm:grid-cols-3 lg:grid-cols-7">
       {shows.map((show) => (
         <li key={show.id} className={cn("show-strip-cell bg-card px-4 py-3 outline outline-1 outline-border", `show-${show.slug}`)}>
           <span className="block text-sm font-semibold">{show.name}</span>

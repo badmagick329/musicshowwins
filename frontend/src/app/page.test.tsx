@@ -20,7 +20,7 @@ describe("homepage banner", () => {
   it("uses the simplified copy without the redundant archive panel", async () => {
     const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("K-pop music show wins &amp; artist rankings");
-    expect(html).toContain("Every K-pop music show win since 2014 from Inkigayo, Music Bank, M Countdown and more, with artist and song rankings.");
+    expect(html).toContain("Explore recorded K-pop music show wins since 2014, artist and song rankings, and weekly results from seven shows.");
     expect(html).not.toContain("clearly kept");
     expect(html).toContain('href="/shows"');
     expect(html).toContain("All shows");
@@ -30,7 +30,7 @@ describe("homepage banner", () => {
     expect(html).toContain('href="/rankings?kind=artists"');
     expect(html).not.toContain("Recent wins");
     expect(html.indexOf("Latest results · 14–20 Sept")).toBeLessThan(html.indexOf("Most wins in"));
-    expect(html).toContain("No results yet this week, so these are last week");
+    expect(html).toContain("No results yet this week. These wins are from an earlier week.");
     expect(html).toContain("7th recorded win for Bad");
     expect(html).toContain("Triple crown · Inkigayo");
     expect(html).toContain("No result recorded");

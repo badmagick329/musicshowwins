@@ -2,6 +2,7 @@ import Link from "next/link";
 import { EmptyState, ShowBadge } from "@/components/data-display";
 import { formatDate } from "@/lib/utils";
 import type { Show } from "@/lib/api-shared";
+import { BROADCAST_SCHEDULE } from "@/lib/this-week";
 
 export function ShowCards({ shows }: { shows: Show[] }) {
   if (!shows.length) {
@@ -10,13 +11,14 @@ export function ShowCards({ shows }: { shows: Show[] }) {
 
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-      {shows.map((show) => (
+      {shows.toSorted((a, b) => broadcastDay(a.slug) - broadcastDay(b.slug)).map((show) => (
         <article key={show.id} className={`show-${show.slug} relative flex min-w-0 cursor-pointer flex-col border-2 bg-card p-5 shadow-[4px_4px_0_var(--show-color)] transition-colors hover:bg-accent`}>
           <div className="flex items-start justify-between gap-4">
             <h2 className="font-heading text-xl font-bold">{show.name}</h2>
             <ShowBadge slug={show.slug} name={show.name} className="shrink-0" />
           </div>
-          <dl className="mt-6 grid grid-cols-2 gap-4 border-y border-border py-4">
+          <p className="mt-1 text-sm text-muted-foreground">{BROADCAST_SCHEDULE.find((entry) => entry.slug === show.slug)?.day}</p>
+          <dl className="mt-4 grid grid-cols-2 gap-4 border-y border-border py-4">
             <div>
               <dt className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">Recorded wins</dt>
               <dd className="mt-1 font-heading text-3xl font-bold tabular-nums">{show.total_wins}</dd>
@@ -44,4 +46,8 @@ export function ShowCards({ shows }: { shows: Show[] }) {
       ))}
     </div>
   );
+}
+
+function broadcastDay(slug: string) {
+  return BROADCAST_SCHEDULE.find((entry) => entry.slug === slug)?.weekday ?? 8;
 }

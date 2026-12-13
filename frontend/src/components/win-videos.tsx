@@ -77,6 +77,7 @@ function AbsentFromBroadcast({ className }: { className?: string }) {
 }
 
 function NoVideo({ win, placement, className }: { win: Win; placement: VideoPlacement; className?: string }) {
+  if (win.online_only) return <span className={cn("text-muted-foreground", className)}>No video available</span>;
   return win.performed === false ? <AbsentFromBroadcast className={className} /> : <YouTubeSearchLink win={win} placement={placement} className={className} />;
 }
 

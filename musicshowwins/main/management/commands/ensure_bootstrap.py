@@ -47,6 +47,7 @@ class Command(BaseCommand):
     def _baseline_problems(payload: dict) -> list[str]:
         problems = []
         required_shows = {row["slug"] for row in payload["shows"]}
+        required_shows.add("show-k-pop")
         present_shows = set(MusicShow.objects.values_list("slug", flat=True))
         if missing := sorted(required_shows - present_shows):
             problems.append("required shows: " + ", ".join(missing))

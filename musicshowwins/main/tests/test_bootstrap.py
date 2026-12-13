@@ -22,7 +22,9 @@ from main.models import (
 def test_bootstrap_restores_exact_domain_dataset(capsys):
     call_command("restore_bootstrap")
 
-    assert MusicShow.objects.count() == 6
+    assert MusicShow.objects.count() == 7
+    assert MusicShow.objects.get(slug="show-k-pop", active=True).name == "SHOW K-POP"
+    assert not Win.objects.filter(show__slug="show-k-pop").exists()
     assert Artist.objects.count() == 283
     assert Song.objects.count() == 858
     assert Win.objects.count() == 2906

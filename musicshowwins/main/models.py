@@ -146,6 +146,7 @@ class Win(models.Model):
     class SourceType(models.TextChoices):
         LEGACY = "legacy", "Legacy bootstrap"
         WIKIPEDIA = "wikipedia", "Wikipedia"
+        VERIFIED = "verified", "Verified result"
 
     show = models.ForeignKey(MusicShow, on_delete=models.CASCADE, related_name="wins")
     song = models.ForeignKey(Song, on_delete=models.CASCADE, related_name="wins")
@@ -164,6 +165,7 @@ class Win(models.Model):
     # Winners often win weeks after promotions end, so no stage exists to link.
     # Null means unknown; the operator presence manifest fills it from lineups.
     performed = models.BooleanField(null=True, blank=True)
+    online_only = models.BooleanField(default=False)
 
     class Meta:
         ordering = ("-date", "show__name", "song__title")
@@ -194,6 +196,8 @@ class EpisodeStatus(models.Model):
         NOT_AIRED = "not_aired", "Not aired"
         SPECIAL = "special", "Special episode, no chart"
         NO_WINNER = "no_winner", "No winner announced"
+        POSTPONED = "postponed", "Postponed"
+        CANCELLED = "cancelled", "Cancelled without award"
 
     show = models.ForeignKey(
         MusicShow, on_delete=models.CASCADE, related_name="episode_statuses"
@@ -352,7 +356,7 @@ class SourcePage(models.Model):
 
 
 class SourceApproval(models.Model):
-    """Explicit permission for a show/year to write Wikipedia wins."""
+    """Annual page review allows reconciliation and reviewed history."""
 
     show = models.ForeignKey(
         MusicShow, on_delete=models.CASCADE, related_name="source_approvals"
@@ -443,6 +447,76 @@ class ImportIssue(models.Model):
 
     def __str__(self):
         return f"{self.get_issue_type_display()} ({self.resolution})"
+
+
+class WinGap(models.Model):
+    """Keep the same date and ticket through pending, resolved and reopened states."""
+
+    show = models.ForeignKey(MusicShow, on_delete=models.PROTECT)
+    date = models.DateField()
+    expected_at = models.DateTimeField()
+    episode = models.CharField(max_length=80, blank=True)
+    rescheduled_to = models.DateField(null=True, blank=True)
+    state = models.CharField(max_length=20, default="pending")
+    reason = models.CharField(max_length=100, blank=True)
+    checks = models.JSONField(default=dict)
+    last_checked = models.DateTimeField(null=True)
+    last_success = models.DateTimeField(null=True)
+    version = models.PositiveIntegerField(default=0)
+    reviewed = models.CharField(max_length=64, blank=True)
+    win = models.OneToOneField(
+        Win, on_delete=models.SET_NULL, null=True, related_name="result"
+    )
+    public_sources = models.JSONField(default=list)
+    issue_id = models.CharField(max_length=40, blank=True)
+    delivery_pending = models.BooleanField(default=False)
+    delivery_error = models.CharField(max_length=200, blank=True)
+    delivered_digest = models.CharField(max_length=64, blank=True)
+    delivery_attempts = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("show", "date"), name="unique_win_gap")
+        ]
+        ordering = ("-date", "show")
+
+    def __str__(self):
+        return f"{self.date} · {self.show} · {self.state}"
+
+
+class ResultEvidence(models.Model):
+    """An observation persists after a correction or withdrawal."""
+
+    gap = models.ForeignKey(WinGap, on_delete=models.CASCADE, related_name="evidence")
+    publisher = models.CharField(max_length=100)
+    kind = models.CharField(max_length=20)
+    origin = models.CharField(max_length=150, blank=True)
+    url = models.URLField(max_length=1000)
+    revision = models.CharField(max_length=80, blank=True)
+    observed_at = models.DateTimeField(auto_now_add=True)
+    published_at = models.DateTimeField(null=True)
+    artist = models.CharField(max_length=200, blank=True)
+    song = models.CharField(max_length=300, blank=True)
+    outcome = models.CharField(max_length=20)
+    online_only = models.BooleanField(default=False)
+    matched_song = models.ForeignKey(Song, on_delete=models.SET_NULL, null=True)
+    current = models.BooleanField(default=True)
+
+
+class ResultDecision(models.Model):
+    gap = models.ForeignKey(WinGap, on_delete=models.CASCADE, related_name="decisions")
+    actor = models.CharField(max_length=150)
+    at = models.DateTimeField(auto_now_add=True)
+    prior = models.JSONField()
+    decision = models.JSONField()
+    reason = models.TextField()
+
+
+class ArchiveRefresh(models.Model):
+    """An outstanding refresh survives process failure after a catalogue commit."""
+
+    requested_at = models.DateTimeField(auto_now=True)
 
 
 @receiver(m2m_changed, sender=WinMoment.citations.through)

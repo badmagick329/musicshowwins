@@ -4,14 +4,17 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-SUPPORTED_SHOWS = {
+# A catalogue win can predate verification of a show's footage sources.
+CATALOGUE_SHOWS = {
     "inkigayo",
     "m-countdown",
     "music-bank",
     "music-core",
     "show-champion",
+    "show-k-pop",
     "the-show",
 }
+SUPPORTED_SHOWS = CATALOGUE_SHOWS - {"show-k-pop"}
 
 
 class RegistryError(ValueError):

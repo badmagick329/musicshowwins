@@ -1,17 +1,6 @@
 import type { Win } from "@/lib/api-shared";
-import { weekStart } from "@/lib/this-week";
+import { BROADCAST_SCHEDULE, chartActive, weekStart } from "@/lib/this-week";
 
-// The six tracked shows in broadcast-week order, named as the API names them.
-const TRACKED_SHOWS = [
-  { slug: "the-show", name: "The Show" },
-  { slug: "show-champion", name: "Show Champion" },
-  { slug: "m-countdown", name: "M Countdown" },
-  { slug: "music-bank", name: "Music Bank" },
-  { slug: "music-core", name: "Show! Music Core" },
-  { slug: "inkigayo", name: "Inkigayo" },
-];
-// Music Core had no chart between these dates, so it could not be won.
-const MUSIC_CORE_GAP = { from: "2015-11-15", to: "2017-04-21" };
 // A run starting this early may have begun in 2013, before coverage.
 const COVERAGE_SAFE_FROM = "2014-03-01";
 const SWEEP_MIN_SHOWS = 3;
@@ -68,16 +57,15 @@ export function songRunSummary(wins: Win[]): string | null {
   if (first < COVERAGE_SAFE_FROM) return null;
 
   const won = new Set(sorted.map((win) => win.show.slug));
-  const coreDark = first >= MUSIC_CORE_GAP.from && last <= MUSIC_CORE_GAP.to;
-  const available = TRACKED_SHOWS.filter((show) => !(coreDark && show.slug === "music-core"));
+  const available = BROADCAST_SCHEDULE.filter((show) => chartActive(show.slug, first, last));
   const missed = available.filter((show) => !won.has(show.slug)).map((show) => show.name);
-  const wonNames = TRACKED_SHOWS.filter((show) => won.has(show.slug)).map((show) => show.name);
+  const wonNames = available.filter((show) => won.has(show.slug)).map((show) => show.name);
 
   if (sorted.length === 1) return `Won once, on ${wonNames[0]} (${formatDateRange(first, first)}).`;
 
-  const total = available.length === 6 ? "six" : "five";
+  const total = available.length === 7 ? "seven" : available.length === 6 ? "six" : "five";
   const shows = !missed.length
-    ? `Won on all ${total} shows${coreDark ? " charting at the time" : ""}`
+    ? `Won on all ${total} shows${available.length === 5 ? " charting at the time" : ""}`
     : won.size >= 4
       ? `Won on ${won.size} of ${available.length} shows (all but ${listNames(missed)})`
       : `Won on ${listNames(wonNames)}`;

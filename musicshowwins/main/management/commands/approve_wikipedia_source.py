@@ -28,6 +28,8 @@ class Command(BaseCommand):
         year = options["year"]
         if year < 2014:
             raise CommandError("Years before 2014 are not supported")
+        if options["show"] == "show-k-pop" and year < 2026:
+            raise CommandError("SHOW K-POP launched in 2026")
         try:
             show = MusicShow.objects.get(slug=options["show"])
         except MusicShow.DoesNotExist as exc:

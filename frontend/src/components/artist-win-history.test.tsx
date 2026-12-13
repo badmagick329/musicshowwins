@@ -8,6 +8,14 @@ function win(id: number): Win {
 }
 
 describe("ArtistWinHistory", () => {
+  it("retains the result without rendering malformed or unsafe source links", () => {
+    const sources = ["javascript:alert(1)", "https://user:password@example.com", "/relative"].map((url) => ({ publisher: "Unsafe", url }));
+    const html = renderToStaticMarkup(<ArtistWinHistory wins={[{ ...win(1), review_status: "verified", sources }]} />);
+    expect(html).toContain("Source link unavailable");
+    expect(html).not.toContain("Unsafe");
+    expect(html).toContain("Song 1");
+  });
+
   it("renders every win exactly once for all screen sizes", () => {
     const html = renderToStaticMarkup(<ArtistWinHistory wins={[win(1), win(2), win(3)]} />);
     expect(html.match(/<article/g)).toHaveLength(3);

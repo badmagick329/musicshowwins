@@ -9,21 +9,21 @@ rankings and histories by artist, song, show and year.
 
 [![KpopWins home page](.github/readme/home.png)](https://kpopwins.info)
 
-- **Automated import with validation.** A daily sync reads revisioned Wikipedia
-  winner lists, bounds-checks and validates each page, then applies it
-  atomically with source revision provenance. Missing rows are reported, never
-  deleted.
-- **Review queue.** Conflicting winners are quarantined as import issues, new
-  sources stay blocked until approved, and win videos enter only through
-  reviewed manifests.
+- **Seven music shows.** The original six charts are joined by Arirang's
+  SHOW K-POP from October 19, 2026. Korean dates identify the awards.
+- **Verified results.** One explicit official result or two independent
+  reports can establish a winner. Unmatched credits, contradictions and
+  overdue results enter Django admin review. Wikipedia reconciles reviewed
+  history daily. Win videos still require reviewed manifests.
 - **API and frontend.** A read-only Django REST API with OpenAPI docs feeds a
   Next.js App Router frontend with tag-based caching and warming.
 
 ```mermaid
 flowchart LR
-    W[Wikipedia] --> S[Sync and validate]
+    W[Reviewed Wikipedia history] --> S[Reconcile by show and date]
+    C[Official charts and reporting] --> S
     S --> P[(PostgreSQL)]
-    S -- conflicts, new sources --> R[Review queue]
+    S -- conflicts and gaps --> R[Review queue]
     R --> P
     V[YouTube / Reddit] --> O[Operator tools] --> R
     P --> A[Django REST API] --> N[Next.js frontend]
@@ -61,7 +61,8 @@ to run when any domain table already contains data. The snapshot restores 6
 shows, 283 artists, 858 songs and 2,906 dated wins. It also creates 12 reviewed
 legacy discrepancy issues and 33 rejected `legacy_undated` issues for the
 aggregate-only Music Core 2016 history. Those issues remain as audit data, not
-public dated wins. A different JSON file may be supplied explicitly with
+public dated wins. After the snapshot, Django registers SHOW K-POP separately
+so the six original show IDs remain stable. A different JSON file may be supplied with
 `--input`; local paths do not need to be committed.
 
 Start the API with:
@@ -78,6 +79,23 @@ wins for checking local data. The public Next.js frontend lives in
 
 Win videos come from the offline operator tools and reach Django only through
 reviewed, exported manifests. Follow the [video workflow](operator-tools/WORKFLOW.md).
+
+## Result collection
+
+Preview a single Korean show date before saving it.
+
+```text
+uv run python manage.py collect_results --show music-core --date 2026-12-12 --dry-run
+uv run python manage.py collect_results --show music-core --date 2026-12-12
+```
+
+The collector checks the MBC Plus Show Champion chart and reporting from
+Soompi and Sports Kyunghyang. Other primary charts require manual verification.
+Untraced reports, translations of the same dispatch, Reddit leads and Wikipedia
+alone cannot authorize a new award. Review open dates under
+`/admin/main/wingap/?state=open`. An existing trophy is never replaced automatically.
+Run without filters every 15 minutes after setting `RESULT_CUTOVER` to the first
+Korean date to monitor. Delivery to YouTrack is a separate opt-in worker.
 
 ## Wikipedia synchronization
 
@@ -106,8 +124,8 @@ uv run python manage.py approve_wikipedia_source --show music-bank --year 2026
 Use repeatable `--year` and `--show` options for historical backfills (2014 or
 later). `--format text` is the default human-readable report; `--format json`
 writes a machine-readable report to stdout only. A complete page is validated
-before it is applied atomically. New wins are added with source page and
-revision provenance; conflicting winners are quarantined as import issues, and
+before it is applied atomically. Historical wins record source page and
+revision provenance. Conflicting winners are quarantined as import issues, and
 missing historical rows are reported but never deleted. Exact credited
 collaboration names are kept as one artist.
 
@@ -121,11 +139,15 @@ with a useful error and applies no partial catalogue or provenance changes.
 `--dry-run` does not write `ImportRun`, `SourcePage`, `ImportIssue`, revision or
 domain data. Use it to review every proposed addition, conflict and missing
 legacy win before a real sync. `--strict` exits unsuccessfully whenever source
-failures or reconciliation work remains. A real sync is an explicit approval
-step after reviewing the dry-run report. New show/year sources are denied by
+failures or reconciliation work remains. New show/year sources are denied by
 default; approve one explicitly with `approve_wikipedia_source` after reviewing
 its dry-run report. A real sync reports unapproved pages without writing them.
-Use `--revoke` to disable a previously approved source. Music Core 2016 is a
+Pass `--reviewed-revision <id>` with a single show and year to apply the
+reviewed historical additions through December 11, 2026. The revision must
+still match. SHOW K-POP admits only the eight exact reviewed launch rows
+in `musicshowwins/main/data/show_k_pop_2026.json`. Later awards require
+independent verification. Use `--revoke` to disable a previously approved
+source. Music Core 2016 is a
 known unavailable Wikipedia page; its original aggregate records are retained
 as rejected audit issues and are not restored as dated wins.
 
@@ -140,6 +162,7 @@ The API is read-only apart from public correction submissions:
 /api/v1/songs
 /api/v1/songs/{id}
 /api/v1/wins
+/api/v1/episodes
 /api/v1/leaderboards/artists
 /api/v1/leaderboards/songs
 /api/v1/sitemap
@@ -156,9 +179,9 @@ where applicable. Anonymous requests are throttled at 60 per minute.
 
 The Next.js frontend caches public API GET responses for 24 hours under one
 `public-archive` tag. Cache keys include the full URL, so pages, searches,
-filters, pagination, and detail records are cached independently. The Wikipedia
-sync and win-reference import commands invalidate the shared tag after every
-successful non-dry-run execution. After invalidation, the frontend immediately
+filters, pagination, and detail records are cached independently. Committed
+result changes queue a refresh. A later non-dry run retries failed refreshes
+without adding another win. After invalidation, the frontend immediately
 warms the API responses used by the unfiltered home, artists, songs, wins, and
 shows pages. The 24-hour lifetime is a fallback if an invalidation callback is
 missed.

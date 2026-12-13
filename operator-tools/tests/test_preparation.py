@@ -37,6 +37,34 @@ def setup(connection, config, monkeypatch):
     return client, options
 
 
+def test_seven_show_catalogue_preserves_unmapped_wins(connection, config, setup):
+    _, options = setup
+    slugs = [
+        "music-bank",
+        "music-core",
+        "show-champion",
+        "inkigayo",
+        "m-countdown",
+        "the-show",
+        "show-k-pop",
+    ]
+    wins = [
+        api_win(i, "2026-12-07" if slug == "show-k-pop" else "2026-01-02", show=slug)
+        for i, slug in enumerate(slugs, 1)
+    ]
+    options["session"] = FakeSession([page(wins)])
+    report = preparation.prepare_candidates(connection, config, **options)
+    assert report["complete"]
+    assert report["skipped_youtube_shows"] == ["show-k-pop"]
+    assert "show-k-pop: skipped" in options["stdout"].getvalue()
+    current = connection.execute("SELECT show_slug FROM wins WHERE is_current=1")
+    assert {row[0] for row in current} == set(slugs)
+    rows = connection.execute(
+        "SELECT show_slug, review_status FROM reference_candidates"
+    )
+    assert [tuple(row) for row in rows] == [("music-bank", "pending")]
+
+
 def test_prepare_matches_available_data_even_when_ingestion_pauses(
     connection, config, monkeypatch, setup
 ):

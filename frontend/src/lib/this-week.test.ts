@@ -3,6 +3,7 @@ import type { Show, Win } from "./api-shared";
 import { buildWeek, chooseWeek, formatSlotDay, formatWeekRange, koreaToday, weekStart } from "./this-week";
 
 const shows: Show[] = [
+  ["show-k-pop", "SHOW K-POP"],
   ["the-show", "The Show"], ["show-champion", "Show Champion"], ["m-countdown", "M Countdown"],
   ["music-bank", "Music Bank"], ["music-core", "Show! Music Core"], ["inkigayo", "Inkigayo"],
 ].map(([slug, name], index) => ({ id: index + 1, slug, name, active: true, total_wins: 0 }) as unknown as Show);
@@ -13,6 +14,13 @@ function win(id: number, date: string, slug: string): Win {
 }
 
 describe("this week", () => {
+  it("omits inactive charts and adds Monday on the first broadcast", () => {
+    const schedule = (day: string) => buildWeek(chooseWeek(day, [], []), shows, day).map((slot) => slot.slug);
+    expect(schedule("2016-10-19")).not.toContain("music-core");
+    expect(schedule("2026-10-18")).not.toContain("show-k-pop");
+    expect(schedule("2026-10-19")).toEqual(["show-k-pop", "the-show", "show-champion", "m-countdown", "music-bank", "music-core", "inkigayo"]);
+  });
+
   it("uses the Korean date, which is ahead of UTC", () => {
     // 15:30 UTC Sunday is 00:30 Monday in Seoul, the start of a new broadcast week.
     expect(koreaToday(new Date("2026-09-27T15:30:00Z"))).toBe("2026-09-28");

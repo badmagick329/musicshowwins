@@ -3,6 +3,7 @@ import type { Win } from "./api-shared";
 import { songRunSummary } from "./song-run";
 
 const SHOWS: Record<string, string> = {
+  "show-k-pop": "SHOW K-POP",
   "the-show": "The Show", "show-champion": "Show Champion", "m-countdown": "M Countdown",
   "music-bank": "Music Bank", "music-core": "Show! Music Core", inkigayo: "Inkigayo",
 };
@@ -19,6 +20,17 @@ function win(date: string, slug: string): Win {
 }
 
 describe("song run summary", () => {
+  it("counts Monday only once the run reaches launch day", () => {
+    const run = [
+      win("2026-10-13", "the-show"), win("2026-10-14", "show-champion"),
+      win("2026-10-15", "m-countdown"), win("2026-10-16", "music-bank"),
+      win("2026-10-17", "music-core"), win("2026-10-18", "inkigayo"),
+    ];
+    expect(songRunSummary(run)).toContain("Won on all six shows");
+    expect(songRunSummary([...run, win("2026-10-20", "the-show")])).toContain("6 of 7 shows (all but SHOW K-POP)");
+    expect(songRunSummary([...run, win("2026-10-19", "show-k-pop")])).toContain("Won on all seven shows");
+  });
+
   it("names the missing shows and a run inside one Korean week", () => {
     const run = [win("2024-06-25", "the-show"), win("2024-06-26", "show-champion"), win("2024-06-27", "m-countdown"), win("2024-06-28", "music-bank"), win("2024-06-30", "inkigayo")];
     expect(songRunSummary(run)).toBe("Won on 5 of 6 shows (all but Show! Music Core), all in one week (25–30 Jun 2024).");

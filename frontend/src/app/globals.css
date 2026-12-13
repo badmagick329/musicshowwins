@@ -48,6 +48,7 @@
   --color-show-music-core: var(--show-music-core);
   --color-show-show-champion: var(--show-show-champion);
   --color-show-the-show: var(--show-the-show);
+  --color-show-show-k-pop: var(--show-show-k-pop);
   --radius-sm: 0.15rem;
   --radius-md: 0.25rem;
   --radius-lg: 0.35rem;
@@ -97,6 +98,7 @@
   --show-music-core: #ee763c;
   --show-show-champion: #1a9f9d;
   --show-the-show: #d6a715;
+  --show-show-k-pop: #5b9836;
 }
 
 @layer base {
@@ -136,6 +138,7 @@ input:disabled {
 .show-music-core { --show-color: var(--show-music-core); }
 .show-show-champion { --show-color: var(--show-show-champion); }
 .show-the-show { --show-color: var(--show-the-show); }
+.show-show-k-pop { --show-color: var(--show-show-k-pop); }
 .rank-marker { @apply inline-flex size-8 shrink-0 items-center justify-center border border-border bg-muted font-heading text-sm font-bold tabular-nums; }
 .rank-marker--1 { @apply border-rank-gold-border bg-rank-gold-surface; }
 .rank-marker--2 { @apply border-rank-silver-border bg-rank-silver-surface; }

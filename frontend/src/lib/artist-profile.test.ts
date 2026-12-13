@@ -58,10 +58,16 @@ describe("artist profile calculations", () => {
     it("calls the earliest win a first win only for debuts after coverage began", () => {
       expect(debutFact({ name: "Riize", debut_solo: false, debut: "2023-09-04" }, first)).toEqual({
         kind: "first-win",
-        sentence: "Riize's first win on the six major music shows was “Love 119” on M Countdown, 18 Jan 2024, 4 months after their debut on 04 Sept 2023.",
+        sentence: "Riize's first recorded music show win was “Love 119” on M Countdown, 18 Jan 2024, 4 months after their debut on 04 Sept 2023.",
       });
-      expect(debutFact({ name: "Stray Kids", debut_solo: false, debut: "2014" }, first)?.sentence).toBe("Stray Kids' first win on the six major music shows was “Love 119” on M Countdown, 18 Jan 2024, after their debut in 2014.");
+      expect(debutFact({ name: "Stray Kids", debut_solo: false, debut: "2014" }, first)?.sentence).toBe("Stray Kids' first recorded music show win was “Love 119” on M Countdown, 18 Jan 2024, after their debut in 2014.");
       expect(debutFact({ name: "Ive", debut_solo: false, debut: "2023-12" }, first)?.sentence).toContain("after their debut in December 2023.");
+    });
+
+    it("avoids first-win claims at the coverage boundary or during review", () => {
+      const artist = { name: "Artist", debut_solo: false, debut: "2014" };
+      expect(debutFact(artist, { ...first, date: "2014-12-31" })).toBeNull();
+      expect(debutFact(artist, { ...first, review_status: "under_review" })).toBeNull();
     });
 
     it("measures short and long gaps in days and years", () => {

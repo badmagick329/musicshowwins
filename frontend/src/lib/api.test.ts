@@ -118,6 +118,18 @@ describe("artist ordering", () => {
 });
 
 describe("getHomeData", () => {
+  it("keeps a current week with episode statuses and no trophies", async () => {
+    const episode = { show: "show-k-pop", date: "2026-12-07", status: "postponed" };
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      const results = url.pathname.endsWith("/episodes") ? [episode]
+        : url.pathname.endsWith("/wins") && url.searchParams.has("page") ? [{ date: "2026-12-06" }] : [];
+      return Response.json({ count: results.length, next: null, previous: null, results });
+    }));
+    const data = await getHomeData("", "year", "2026-12-08", "2026-12-08");
+    expect(data.week).toEqual({ start: "2026-12-07", end: "2026-12-13", current: true, wins: [], episodes: [episode] });
+  });
+
   it("loads the music shows used by the homepage", async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const results = String(input).includes("/shows") ? [{ id: 1, slug: "music-bank", name: "Music Bank", active: true }] : [];
@@ -128,7 +140,6 @@ describe("getHomeData", () => {
     expect(data.shows).toEqual([{ id: 1, slug: "music-bank", name: "Music Bank", active: true }]);
     expect(data.errors).toEqual([]);
     expect(data.artistResultCount).toBe(0);
-    // Five parallel requests, then the chosen week's episode statuses.
     expect(fetchMock).toHaveBeenCalledTimes(6);
     expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(expect.arrayContaining([
       expect.stringMatching(/\/wins\?date_from=2026-09-21&date_to=2026-09-27&ordering=date$/),
@@ -157,7 +168,7 @@ describe("warmCanonicalArchivePages", () => {
     await warmCanonicalArchivePages();
 
     const urls = fetchMock.mock.calls.map(([input]) => String(input));
-    expect(urls).toHaveLength(10);
+    expect(urls).toHaveLength(11);
     expect(urls).toEqual(expect.arrayContaining([
       expect.stringMatching(/\/leaderboards\/artists\?limit=5&date_from=\d{4}-01-01&date_to=\d{4}-\d{2}-\d{2}$/),
       expect.stringMatching(/\/leaderboards\/songs\?limit=5&date_from=\d{4}-01-01&date_to=\d{4}-\d{2}-\d{2}$/),
@@ -165,6 +176,7 @@ describe("warmCanonicalArchivePages", () => {
       expect.stringMatching(/\/leaderboards\/songs\?date_from=\d{4}-01-01&date_to=\d{4}-\d{2}-\d{2}&page=1$/),
       expect.stringMatching(/\/wins\?page=1$/),
       expect.stringMatching(/\/shows$/),
+      expect.stringMatching(/\/episodes\?date_from=\d{4}-\d{2}-\d{2}&date_to=\d{4}-\d{2}-\d{2}$/),
       expect.stringMatching(/\/artists\?ordering=-total_wins%2Cname&page=1$/),
       expect.stringMatching(/\/songs\?ordering=-total_wins%2Ctitle%2Cartist__name&page=1$/),
       expect.stringMatching(/\/wins\?ordering=-date&page=1$/),

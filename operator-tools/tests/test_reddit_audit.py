@@ -520,6 +520,13 @@ def test_section_link_extraction_includes_markdown_and_bare_urls():
     ]
 
 
+@pytest.mark.parametrize("command", [["reddit", "audit"], ["youtube", "match"]])
+def test_targeted_unmapped_show_skips_without_opening_operator_home(command):
+    output = io.StringIO()
+    assert main([*command, "--show", "show-k-pop"], environ={}, stdout=output) == 0
+    assert "show-k-pop: skipped, no verified" in output.getvalue()
+
+
 def test_full_audit_classifies_links_and_writes_reports(connection, config):
     seed_wins(connection)
     session = audit_session()
@@ -567,6 +574,8 @@ def test_full_audit_classifies_links_and_writes_reports(connection, config):
 
     report = json.loads(outcome.report_path.read_text(encoding="utf-8"))
     assert report["collection_complete"] is True
+    assert report["skipped_shows"] == ["show-k-pop"]
+    assert "show-k-pop: skipped" in output.getvalue()
     assert report["generated_at"] == "2026-09-01T12:00:00Z"
     assert report["source"]["entry_point"] == (
         "https://www.reddit.com/r/kpop/wiki/music-shows/"
