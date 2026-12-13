@@ -20,7 +20,7 @@ export function chartActive(slug: string, start: string, end = start) {
   return true;
 }
 
-export type WeekSlot = { slug: string; name: string; date: string; status: "won" | "upcoming" | "no-result" | EpisodeStatus["status"]; wins: Win[]; sources?: EpisodeStatus["sources"] };
+export type WeekSlot = { slug: string; name: string; date: string; status: "won" | "upcoming" | "no-result" | EpisodeStatus["status"]; wins: Win[] };
 
 /** Broadcast weeks follow Korean dates, not the server's timezone. */
 export function koreaToday(now = new Date()) {
@@ -54,7 +54,7 @@ export function buildWeek(week: ArchiveWeek, shows: Show[], today: string): Week
     const episode = week.episodes.find((item) => item.show === slug);
     const date = wins[0]?.date ?? episode?.date ?? addDays(week.start, weekday - 1);
     const status = wins.length ? "won" : episode ? episode.status : date >= today ? "upcoming" : "no-result";
-    return { slug, name: names.get(slug)!, date, status, wins, sources: episode?.sources } satisfies WeekSlot;
+    return { slug, name: names.get(slug)!, date, status, wins } satisfies WeekSlot;
   }).filter((slot) => chartActive(slot.slug, slot.date));
 }
 

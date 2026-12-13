@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { Win } from "@/lib/api-shared";
-import { EmptyState, ShowBadge, WinFactTag } from "@/components/data-display";
+import { EmptyState, ShowBadge, WinFactTag, WinNotice } from "@/components/data-display";
 import { WinVideoControl } from "@/components/win-videos";
-import { ResultSources } from "@/components/result-sources";
 import { cn, formatDate } from "@/lib/utils";
 
 // Each win is rendered once: a card on phones, a table-like row from `md` up. A hidden
@@ -20,9 +19,11 @@ export function ArtistWinHistory({ wins, emptyMessage = "No wins with dates are 
         <article className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-3 md:items-center md:gap-0 md:p-0", columns)}>
           <div className="md:px-4 md:py-3"><time dateTime={win.date} className="font-heading text-sm font-bold tabular-nums text-muted-foreground">{formatDate(win.date)}</time>{hideSong && <WinFactTag win={win} />}</div>
           {!hideSong && <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto md:px-4 md:py-3"><Link prefetch={false} href={`/songs/${win.song.id}`} className="compact-link-target break-words font-semibold">{win.song.title}</Link><WinFactTag win={win} /></div>}
-          <div className="md:px-4 md:py-3 md:text-right"><ShowBadge slug={win.show.slug} name={win.show.name} /></div>
+          <div className="md:px-4 md:py-3 md:text-right">
+            <ShowBadge slug={win.show.slug} name={win.show.name} />
+            <WinNotice win={win} />
+          </div>
           <WinVideoControl win={win} className="col-span-2 mt-1" />
-          <ResultSources win={win} className="col-span-full md:px-4 md:pb-3" />
         </article>
       </li>)}
     </ol>

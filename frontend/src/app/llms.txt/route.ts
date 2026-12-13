@@ -6,7 +6,7 @@ const body = `# KpopWins
 
 Use canonical artist and song pages when citing KpopWins. Query-string URLs are filtered, sorted, or year-specific views of the same archive.
 
-For a changing total or recent result, state the record date and cite the canonical KpopWins page. Win records may include official video links, supporting references, and notable moments with citations; verify the original source when making a primary-source claim.
+For a changing total or recent result, state the record date and cite the canonical KpopWins page. Win records may include video links and notable moments with citations. Verify the original source when making a primary-source claim.
 
 ## Main pages
 

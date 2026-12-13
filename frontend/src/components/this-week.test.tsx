@@ -17,7 +17,7 @@ function result(day: number, name: string, title: string, songWin: number, showW
   const date = `2026-12-${String(day).padStart(2, "0")}`;
   return {
     id: day, date, show: shows[day - 7], performed: null, references: [],
-    review_status: "verified", sources: [{ publisher: "Chart", url: `https://example.com/${day}` }],
+    review_status: "verified",
     song: {
       id: day, title, artist: { id: day, name, slug: name.toLowerCase() },
       total_wins: songWin, winning_shows: 1, latest_win_date: date,
@@ -26,7 +26,7 @@ function result(day: number, name: string, title: string, songWin: number, showW
   };
 }
 
-it("shows all four Dec 7–13 winners, citations and the three no-broadcast dates", () => {
+it("shows all four Dec 7–13 winners and the three no-broadcast dates", () => {
   const week: ArchiveWeek = {
     start: "2026-12-07", end: "2026-12-13", current: true,
     wins: [
@@ -45,10 +45,9 @@ it("shows all four Dec 7–13 winners, citations and the three no-broadcast date
   const slots = screen.getAllByRole("listitem");
   expect(slots).toHaveLength(7);
   expect(screen.queryByText(/^(Verified|Recorded)$/)).toBeNull();
-  expect(screen.getAllByRole("link", { name: /Result source from Chart/ })).toHaveLength(4);
   const monday = within(slots[0]);
   expect(monday.getByText("Triple crown · SHOW K-POP")).toBeTruthy();
-  expect(monday.getByRole("link", { name: /Result source from Chart/ }).getAttribute("href")).toBe("https://example.com/7");
+  expect(monday.getByRole("link", { name: "Neon" }).getAttribute("href")).toBe("/songs/7");
   expect(screen.getAllByText("No broadcast")).toHaveLength(3);
   expect(within(slots[2]).getByText("7th recorded win for You're Under Arrest")).toBeTruthy();
   expect(within(slots[4]).getByText("Waking Up the City")).toBeTruthy();
@@ -65,8 +64,8 @@ it("distinguishes missing footage, an absent act and unresolved dates", () => {
     episodes: [
       { show: "the-show", date: "2026-12-08", status: "cancelled" },
       { show: "m-countdown", date: "2026-12-10", status: "postponed" },
-      { show: "music-core", date: "2026-12-12", status: "no_winner", sources: [{ publisher: "MBC", url: "https://example.com/mbc" }] },
-      { show: "inkigayo", date: "2026-12-13", status: "under_review", sources: [{ publisher: "Notice", url: "https://example.com/notice" }] },
+      { show: "music-core", date: "2026-12-12", status: "no_winner" },
+      { show: "inkigayo", date: "2026-12-13", status: "under_review" },
     ],
   };
   render(<ThisWeek week={week} shows={shows} today={week.end} />);
@@ -80,7 +79,5 @@ it("distinguishes missing footage, an absent act and unresolved dates", () => {
   expect(within(slots[3]).getByText("Postponed")).toBeTruthy();
   expect(within(slots[4]).getByText("Absent from broadcast")).toBeTruthy();
   expect(within(slots[5]).getByText("No winner announced")).toBeTruthy();
-  expect(within(slots[5]).getByRole("link", { name: /Result source from MBC/ })).toBeTruthy();
   expect(within(slots[6]).getByText("Result under review")).toBeTruthy();
-  expect(within(slots[6]).getByRole("link", { name: /Result source from Notice/ }).getAttribute("rel")).toBe("noopener noreferrer");
 });

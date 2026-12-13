@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
-import { EmptyState, LoadingState, ShowBadge, WinFactTag } from "@/components/data-display";
+import { EmptyState, LoadingState, ShowBadge, WinFactTag, WinNotice } from "@/components/data-display";
 import { cn, formatDate } from "@/lib/utils";
 import { browserTransport } from "@/lib/api-browser";
 import type { Show, Win } from "@/lib/api-shared";
@@ -20,7 +20,6 @@ import { selectedArtistQueryOptions, selectedSongQueryOptions, showsQueryOptions
 import { archivePageCount } from "@/lib/pagination";
 import { usePaginationScroll } from "@/lib/use-pagination-scroll";
 import { WinVideoControl } from "@/components/win-videos";
-import { ResultSources } from "@/components/result-sources";
 import { ArchivePageLink } from "@/components/archive-page-link";
 import { ArchiveResultsSummary } from "@/components/pagination";
 import { artistPath } from "@/lib/paths";
@@ -74,9 +73,11 @@ function WinsRows({ wins }: { wins: Win[] }) {
             <div className="md:px-4 md:py-4"><time dateTime={win.date} className="font-heading text-sm font-bold tabular-nums text-muted-foreground">{formatDate(win.date)}</time></div>
             <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto md:px-4 md:py-4"><Link prefetch={false} href={artistPath(win.song.artist)} className="compact-link-target break-words font-semibold">{win.song.artist.name}</Link></div>
             <div className="col-span-2 row-start-3 min-w-0 md:col-span-1 md:row-start-auto md:px-4 md:py-4"><Link prefetch={false} href={`/songs/${win.song.id}`} className="compact-link-target break-words font-medium">{win.song.title}</Link><WinFactTag win={win} /></div>
-            <div className="md:px-4 md:py-4 md:text-right"><Link prefetch={false} href={`/wins?show=${encodeURIComponent(win.show.slug)}#wins-results-title`} aria-label={`Filter wins by ${win.show.name}`} className="compact-link-target"><ShowBadge slug={win.show.slug} name={win.show.name} /></Link></div>
+            <div className="md:px-4 md:py-4 md:text-right">
+              <Link prefetch={false} href={`/wins?show=${encodeURIComponent(win.show.slug)}#wins-results-title`} aria-label={`Filter wins by ${win.show.name}`} className="compact-link-target"><ShowBadge slug={win.show.slug} name={win.show.name} /></Link>
+              <WinNotice win={win} />
+            </div>
             <WinVideoControl win={win} className="col-span-2 mt-1" />
-            <ResultSources win={win} className="col-span-full md:px-4 md:pb-3" />
           </article>
         </li>)}
       </ul>

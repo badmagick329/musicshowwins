@@ -118,7 +118,10 @@ def test_independent_origins_late_evidence_and_recurrence(archive):
     replay(SECOND)
     [row] = public()
     assert row["song"]["title"] == FIRST.song
-    assert row["review_status"] == "verified" and len(row["sources"]) == 2
+    assert row["review_status"] == "verified" and "sources" not in row
+    assert FIRST.url not in json.dumps(row) and SECOND.url not in json.dumps(row)
+    reports = gap.evidence.filter(current=True, kind="report")
+    assert set(reports.values_list("url", flat=True)) == {FIRST.url, SECOND.url}
     assert not public("episodes")
     gap.refresh_from_db()
     version = gap.version
@@ -194,7 +197,10 @@ def test_broadcast_lead_cannot_turn_a_chart_award_into_an_online_award(archive):
 
 def test_postponement_without_date_stays_actionable(archive):
     replay(replace(OFFICIAL, outcome="postponed", artist="", song=""))
-    assert public("episodes")[0]["status"] == "postponed"
+    assert public("episodes") == [
+        {"show": archive.slug, "date": str(SAT), "status": "postponed"}
+    ]
+    assert ResultEvidence.objects.get().url == OFFICIAL.url
     assert WinGap.objects.get().state == "open"
     assert not public()
 
@@ -222,7 +228,9 @@ def test_wiki_alone_then_matching_then_disputed(archive):
     wiki("124", "Illit")
     win.refresh_from_db()
     assert win.source_revision == "124" and win.source_type == "verified"
-    assert len(public()[0]["sources"]) == 2
+    evidence = win.result.evidence.filter(current=True)
+    assert set(evidence.values_list("publisher", flat=True)) == {"Wikipedia", "MBC"}
+    assert "sources" not in public()[0]
     wiki("125", "Different")
     [row] = public()
     assert row["id"] == win.pk and row["review_status"] == "under_review"
@@ -274,7 +282,8 @@ def test_launch_history_real_apply_replay_and_ordinals():
     assert Win.objects.count() == ResultEvidence.objects.count() == 8
     assert Artist.objects.count() == Song.objects.count() == 4
     rows = APIClient().get("/api/v1/wins", {"show": show.slug}).json()["results"]
-    assert all(r["sources"][0]["url"] == MANIFEST["url"] for r in rows)
+    assert ResultEvidence.objects.filter(url=MANIFEST["url"]).count() == 8
+    assert all("sources" not in r for r in rows)
     assert [
         (r["date"], r["song"]["artist"]["name"])
         for r in rows

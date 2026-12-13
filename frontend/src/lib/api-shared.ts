@@ -58,13 +58,11 @@ export type WinReference = {
 export type WinMoment = { heading: string; body: string; citations: WinReference[] };
 // Catalogue-wide ordinals (coverage starts in 2014), independent of list filters.
 export type WinMilestones = { song_win: number; song_show_win: number; artist_win: number };
-export type ResultSource = { publisher: string; url: string };
 export type Win = {
   id: number; date: string; show: ShowSummary; song: Song; performed: boolean | null;
   references: WinReference[]; moment?: WinMoment | null; milestones: WinMilestones;
   online_only?: boolean;
   review_status?: "verified" | "under_review" | "recorded";
-  sources?: ResultSource[];
 };
 export type ArtistLeaderboardRow = { rank: number; wins: number; artist: Pick<Artist, "id" | "slug" | "name"> };
 export type SongLeaderboardRow = { rank: number; wins: number; song: Pick<Song, "id" | "title" | "artist"> };
@@ -73,7 +71,6 @@ export type EpisodeStatus = {
   show: string;
   date: string;
   status: "not_aired" | "special" | "no_winner" | "under_review" | "postponed" | "cancelled";
-  sources?: ResultSource[];
 };
 export type ArchiveWeek = { start: string; end: string; current: boolean; wins: Win[]; episodes: EpisodeStatus[] };
 export type HomeData = {

@@ -38,6 +38,17 @@ export function ShowBadge({ slug, name, className }: { slug: string; name?: stri
   );
 }
 
+export function WinNotice({ win }: { win: Win }) {
+  const underReview = win.review_status === "under_review";
+  if (!win.online_only && !underReview) return null;
+  return (
+    <div className="mt-1 text-xs text-muted-foreground">
+      {win.online_only && <span className="block">Online-only award</span>}
+      {underReview && <span className="block">Result under review</span>}
+    </div>
+  );
+}
+
 // A gap-px grid draws single dividers at every column count, so tiles can reflow
 // from two columns on phones to four on desktop without per-breakpoint borders.
 export function MetricGrid({ children }: { children: React.ReactNode }) {

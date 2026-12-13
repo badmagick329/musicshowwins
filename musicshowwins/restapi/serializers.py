@@ -159,12 +159,7 @@ class WinReferenceSerializer(serializers.ModelSerializer):
 
 
 class WinSerializer(serializers.ModelSerializer):
-    sources = serializers.SerializerMethodField()
     review_status = serializers.SerializerMethodField()
-
-    def get_sources(self, instance) -> list[dict]:
-        result = getattr(instance, "result", None)
-        return result.public_sources if result else []
 
     def get_review_status(self, instance) -> str:
         result = getattr(instance, "result", None)
@@ -210,7 +205,6 @@ class WinSerializer(serializers.ModelSerializer):
             "song",
             "performed",
             "online_only",
-            "sources",
             "review_status",
             "references",
             "moment",
@@ -232,9 +226,8 @@ class SongLeaderboardSerializer(serializers.Serializer):
 
 class EpisodeStatusSerializer(serializers.ModelSerializer):
     show = serializers.SlugRelatedField(slug_field="slug", read_only=True)
-    sources = serializers.JSONField(read_only=True, required=False)
     status = serializers.CharField(read_only=True)
 
     class Meta:
         model = EpisodeStatus
-        fields = ("show", "date", "status", "sources")
+        fields = ("show", "date", "status")

@@ -137,7 +137,6 @@ def test_read_only_collections_and_contracts(archive):
         "song",
         "performed",
         "online_only",
-        "sources",
         "review_status",
         "references",
         "moment",

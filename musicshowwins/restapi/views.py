@@ -321,8 +321,6 @@ class EpisodeStatusList(generics.ListAPIView):
                 episodes[key] = EpisodeStatus(
                     show=gap.show, date=gap.date, status="under_review"
                 )
-            elif key in episodes:
-                episodes[key].sources = gap.public_sources
         return sorted(episodes.values(), key=lambda e: (e.date, e.show.slug))
 
 

@@ -10,22 +10,22 @@ function win(id: number): Win {
 describe("ArtistWinHistory", () => {
   it.each([false, true])("only flags disputed wins in history (hideSong=%s)", (hideSong) => {
     const wins: Win[] = [
-      { ...win(1), review_status: "recorded", sources: [] },
-      { ...win(2), review_status: "verified", sources: [{ publisher: "KBS", url: "https://example.com/chart" }] },
-      { ...win(3), review_status: "under_review", sources: [] },
+      { ...win(1), review_status: "recorded" },
+      { ...win(2), review_status: "verified", online_only: true },
+      { ...win(3), review_status: "under_review" },
     ];
     const html = renderToStaticMarkup(<ArtistWinHistory wins={wins} hideSong={hideSong} />);
     expect(html).not.toMatch(/Verified|Recorded|Source link unavailable/);
-    expect(html).toContain("Result source from KBS");
+    expect(html.match(/Online-only award/g)).toHaveLength(1);
     expect(html.match(/Result under review/g)).toHaveLength(1);
     expect(html).toMatch(/id="win-3"[^]*Result under review/);
   });
 
-  it("retains the result without rendering malformed or unsafe source links", () => {
-    const sources = ["javascript:alert(1)", "https://user:password@example.com", "/relative"].map((url) => ({ publisher: "Unsafe", url }));
-    const html = renderToStaticMarkup(<ArtistWinHistory wins={[{ ...win(1), review_status: "verified", sources }]} />);
-    expect(html).toContain("Source link unavailable");
-    expect(html).not.toContain("Unsafe");
+  it("keeps result evidence out of history even with a cached response from an earlier build", () => {
+    const cached = { ...win(1), sources: [{ publisher: "KBS", url: "https://example.com/chart" }] };
+    const html = renderToStaticMarkup(<ArtistWinHistory wins={[cached]} />);
+    expect(html).not.toContain("https://example.com/chart");
+    expect(html).not.toContain("KBS");
     expect(html).toContain("Song 1");
   });
 
