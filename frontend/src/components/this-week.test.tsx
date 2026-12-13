@@ -44,7 +44,8 @@ it("shows all four Dec 7–13 winners, citations and the three no-broadcast date
   render(<ThisWeek week={week} shows={shows} today={week.end} />);
   const slots = screen.getAllByRole("listitem");
   expect(slots).toHaveLength(7);
-  expect(screen.getAllByText("Verified")).toHaveLength(4);
+  expect(screen.queryByText(/^(Verified|Recorded)$/)).toBeNull();
+  expect(screen.getAllByRole("link", { name: /Result source from Chart/ })).toHaveLength(4);
   const monday = within(slots[0]);
   expect(monday.getByText("Triple crown · SHOW K-POP")).toBeTruthy();
   expect(monday.getByRole("link", { name: /Result source from Chart/ }).getAttribute("href")).toBe("https://example.com/7");
@@ -64,6 +65,7 @@ it("distinguishes missing footage, an absent act and unresolved dates", () => {
     episodes: [
       { show: "the-show", date: "2026-12-08", status: "cancelled" },
       { show: "m-countdown", date: "2026-12-10", status: "postponed" },
+      { show: "music-core", date: "2026-12-12", status: "no_winner", sources: [{ publisher: "MBC", url: "https://example.com/mbc" }] },
       { show: "inkigayo", date: "2026-12-13", status: "under_review", sources: [{ publisher: "Notice", url: "https://example.com/notice" }] },
     ],
   };
@@ -74,8 +76,11 @@ it("distinguishes missing footage, an absent act and unresolved dates", () => {
   expect(monday.getByText("No video available")).toBeTruthy();
   expect(monday.queryByText("Search YouTube")).toBeNull();
   expect(within(slots[1]).getByText("Cancelled")).toBeTruthy();
+  expect(within(slots[2]).getByText("No result yet")).toBeTruthy();
   expect(within(slots[3]).getByText("Postponed")).toBeTruthy();
   expect(within(slots[4]).getByText("Absent from broadcast")).toBeTruthy();
+  expect(within(slots[5]).getByText("No winner announced")).toBeTruthy();
+  expect(within(slots[5]).getByRole("link", { name: /Result source from MBC/ })).toBeTruthy();
   expect(within(slots[6]).getByText("Result under review")).toBeTruthy();
   expect(within(slots[6]).getByRole("link", { name: /Result source from Notice/ }).getAttribute("rel")).toBe("noopener noreferrer");
 });

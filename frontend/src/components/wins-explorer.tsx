@@ -76,7 +76,7 @@ function WinsRows({ wins }: { wins: Win[] }) {
             <div className="col-span-2 row-start-3 min-w-0 md:col-span-1 md:row-start-auto md:px-4 md:py-4"><Link prefetch={false} href={`/songs/${win.song.id}`} className="compact-link-target break-words font-medium">{win.song.title}</Link><WinFactTag win={win} /></div>
             <div className="md:px-4 md:py-4 md:text-right"><Link prefetch={false} href={`/wins?show=${encodeURIComponent(win.show.slug)}#wins-results-title`} aria-label={`Filter wins by ${win.show.name}`} className="compact-link-target"><ShowBadge slug={win.show.slug} name={win.show.name} /></Link></div>
             <WinVideoControl win={win} className="col-span-2 mt-1" />
-            <div className="col-span-full empty:hidden md:px-4 md:pb-3"><ResultSources win={win} sources={win.sources} /></div>
+            <ResultSources win={win} className="col-span-full md:px-4 md:pb-3" />
           </article>
         </li>)}
       </ul>

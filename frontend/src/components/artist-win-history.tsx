@@ -22,7 +22,7 @@ export function ArtistWinHistory({ wins, emptyMessage = "No wins with dates are 
           {!hideSong && <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto md:px-4 md:py-3"><Link prefetch={false} href={`/songs/${win.song.id}`} className="compact-link-target break-words font-semibold">{win.song.title}</Link><WinFactTag win={win} /></div>}
           <div className="md:px-4 md:py-3 md:text-right"><ShowBadge slug={win.show.slug} name={win.show.name} /></div>
           <WinVideoControl win={win} className="col-span-2 mt-1" />
-          <div className="col-span-full empty:hidden md:px-4 md:pb-3"><ResultSources win={win} sources={win.sources} /></div>
+          <ResultSources win={win} className="col-span-full md:px-4 md:pb-3" />
         </article>
       </li>)}
     </ol>
