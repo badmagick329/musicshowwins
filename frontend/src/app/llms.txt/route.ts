@@ -25,7 +25,7 @@ For a changing total or recent result, state the record date and cite the canoni
 
 - Coverage begins in 2014 and covers Inkigayo, M Countdown, Music Bank, Music Core, Show Champion, and The Show. SHOW K-POP joined on 19 October 2026.
 - Each win identifies a date, music show, song, and artist. Artist and song pages provide totals, breakdowns by show, and chronological history.
-- New awards require an official result or two independent reports. Conflicts go to review. Unconfirmed claims do not count towards totals.
+- KpopWins tracks new wins using official music show charts and news reports.
 - Historical results include work by Wikipedia contributors. Wikipedia-derived content is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 `;
 
