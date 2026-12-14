@@ -124,10 +124,12 @@ export async function getHomeData(search = "", rankingsPeriod: "year" | "all-tim
   ]);
   const chosen = chooseWeek(koreaDate, currentWins.page.results, latestWins.page.results, currentEpisodes.page.results);
   const previous = chosen.current ? null : await safePage<EpisodeStatus>("Episode status", "/episodes", { date_from: chosen.start, date_to: chosen.end });
+  // A failed request cannot establish zero wins or a missing episode.
+  const incomplete = currentWins.error || currentEpisodes.error || shows.error || previous?.error;
   return {
     artists: artists.page.results,
     songs: songs.page.results,
-    week: previous ? { ...chosen, episodes: previous.page.results } : chosen,
+    week: incomplete ? null : previous ? { ...chosen, episodes: previous.page.results } : chosen,
     shows: shows.page.results,
     artistResults: artistResults.page.results.slice(0, 8),
     artistResultCount: artistResults.page.count,

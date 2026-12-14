@@ -42,6 +42,9 @@ it("shows all four Dec 7–13 winners and the three no-broadcast dates", () => {
     ],
   };
   render(<ThisWeek week={week} shows={shows} today={week.end} />);
+  expect(screen.getByText("7 shows · 4 wins recorded")).toBeTruthy();
+  expect(screen.getByText("Latest award").querySelector("time")?.dateTime).toBe("2026-12-12");
+  expect(screen.getByRole("link", { name: "Result sources" }).getAttribute("href")).toBe("/about");
   const slots = screen.getAllByRole("listitem");
   expect(slots).toHaveLength(7);
   expect(screen.queryByText(/^(Verified|Recorded)$/)).toBeNull();
@@ -80,4 +83,26 @@ it("distinguishes missing footage, an absent act and unresolved dates", () => {
   expect(within(slots[4]).getByText("Absent from broadcast")).toBeTruthy();
   expect(within(slots[5]).getByText("No winner announced")).toBeTruthy();
   expect(within(slots[6]).getByText("Result under review")).toBeTruthy();
+});
+
+it("updates the dated award and ordinal when a delayed result is corrected", () => {
+  const week: ArchiveWeek = {
+    start: "2026-12-07", end: "2026-12-13", current: true, wins: [],
+    episodes: [{ show: "inkigayo", date: "2026-12-13", status: "not_aired" }],
+  };
+  const renderWeek = (wins: Win[]) => <ThisWeek week={{ ...week, wins }} shows={shows} today="2026-12-12" />;
+  const view = render(renderWeek([]));
+  expect(screen.getByText("7 shows · 0 wins recorded")).toBeTruthy();
+  expect(screen.queryByText("Latest award")).toBeNull();
+  expect(screen.getByText("Awaiting result")).toBeTruthy();
+  const saturday = result(12, "Illit", "You're Under Arrest", 7, 2, 28);
+  view.rerender(renderWeek([saturday]));
+  expect(screen.getByText(/7th recorded win/)).toBeTruthy();
+  view.rerender(renderWeek([
+    result(12, "Illit", "You're Under Arrest", 8, 2, 29),
+    result(9, "Illit", "You're Under Arrest", 7, 1, 28),
+  ]));
+  expect(screen.getByText("7 shows · 2 wins recorded")).toBeTruthy();
+  expect(screen.getByText("Latest award").querySelector("time")?.dateTime).toBe("2026-12-12");
+  expect(within(screen.getAllByRole("listitem")[5]).getByText(/8th recorded win/)).toBeTruthy();
 });

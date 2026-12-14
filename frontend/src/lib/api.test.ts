@@ -118,6 +118,16 @@ describe("artist ordering", () => {
 });
 
 describe("getHomeData", () => {
+  it.each(["wins", "episodes", "shows"])("does not report an empty week when %s fails", async (resource) => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) =>
+      new URL(String(input)).pathname.endsWith("/" + resource)
+        ? new Response(null, { status: 503 })
+        : Response.json({ count: 0, next: null, previous: null, results: [] })));
+    const data = await getHomeData();
+    expect(data.errors.length).toBeGreaterThan(0);
+    expect(data.week).toBeNull();
+  });
+
   it("keeps a current week with episode statuses and no trophies", async () => {
     const episode = { show: "show-k-pop", date: "2026-12-07", status: "postponed" };
     vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) => {

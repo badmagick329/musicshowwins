@@ -20,7 +20,8 @@ describe("homepage banner", () => {
   it("uses the simplified copy without the redundant archive panel", async () => {
     const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("K-pop music show wins &amp; artist rankings");
-    expect(html).toContain("Explore recorded K-pop music show wins since 2014, artist and song rankings, and weekly results from seven shows.");
+    expect(html).toContain("Explore recorded wins since 2014 by artist, song and show.");
+    expect(html).toContain('href="#this-week"');
     expect(html).not.toContain("clearly kept");
     expect(html).toContain('href="/shows"');
     expect(html).toContain("All shows");
@@ -29,7 +30,9 @@ describe("homepage banner", () => {
     expect(html).toContain('bg-action-pink text-white');
     expect(html).toContain('href="/rankings?kind=artists"');
     expect(html).not.toContain("Recent wins");
-    expect(html.indexOf("Latest results · 14–20 Sept")).toBeLessThan(html.indexOf("Most wins in"));
+    expect(html).toContain("Previous results");
+    expect(html).toContain("14–20 Sept 2026 (KST)");
+    expect(html.indexOf("Previous results")).toBeLessThan(html.indexOf("Most wins in"));
     expect(html).toContain("No results yet this week. These wins are from an earlier week.");
     expect(html).toContain("7th recorded win for Bad");
     expect(html).toContain("Triple crown · Inkigayo");
@@ -42,7 +45,7 @@ describe("homepage banner", () => {
     expect(html).toContain('bg-action-pink text-white');
     expect(html).toContain('href="/rankings?kind=artists&amp;period=all-time"');
     expect(html).toContain('href="/rankings?period=all-time"');
-    expect(html.indexOf("Latest results")).toBeLessThan(html.indexOf("Most wins of all time"));
+    expect(html.indexOf("Previous results")).toBeLessThan(html.indexOf("Most wins of all time"));
   });
 
   it("keeps an artist search when changing preview period", async () => {

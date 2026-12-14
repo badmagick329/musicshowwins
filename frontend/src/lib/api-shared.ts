@@ -76,7 +76,7 @@ export type ArchiveWeek = { start: string; end: string; current: boolean; wins: 
 export type HomeData = {
   artists: ArtistLeaderboardRow[];
   songs: SongLeaderboardRow[];
-  week: ArchiveWeek;
+  week: ArchiveWeek | null;
   shows: Show[];
   artistResults: Artist[];
   artistResultCount: number;

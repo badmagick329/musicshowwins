@@ -11,7 +11,7 @@ import {
 } from "@/components/data-display";
 import { getHomeData } from "@/lib/api";
 import { archiveToday } from "@/lib/rankings";
-import { koreaToday } from "@/lib/this-week";
+import { addDays, formatWeekRange, koreaToday, weekStart } from "@/lib/this-week";
 import { ThisWeek } from "@/components/this-week";
 import { noIndexFollow, siteDescription, siteName, siteUrl } from "@/lib/seo";
 
@@ -36,6 +36,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const thisYearHref = searchParam ? `/?${searchParam}` : "/";
   const allTimeHref = `/?${searchParam ? `${searchParam}&` : ""}rankings=all-time`;
   const koreaDate = koreaToday();
+  const monday = weekStart(koreaDate);
   const data = await getHomeData(query, period, today, koreaDate);
 
   return (
@@ -58,7 +59,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         <section className="border-2 bg-surface-berry p-5 shadow-[4px_4px_0_var(--section-ink)] sm:p-6 lg:px-8">
           <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-surface-berry-foreground sm:text-[32px]">K-pop music show wins &amp; artist rankings</h1>
           <p className="mt-2 text-base text-surface-berry-foreground/80">Explore recorded wins since 2014 by artist, song and show.</p>
-          <TopWinsThisYearLink />
+          <div className="flex flex-wrap items-baseline gap-x-5">
+            <a href="#this-week" className="mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4">
+              This week · {formatWeekRange(monday, addDays(monday, 6))} (KST) ↓
+            </a>
+            <TopWinsThisYearLink />
+          </div>
         </section>
 
         <div className="mt-8">
@@ -66,7 +72,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </div>
         <ErrorState messages={data.errors} />
 
-        <ThisWeek week={data.week} shows={data.shows} today={koreaDate} />
+        {data.week
+          ? <ThisWeek week={data.week} shows={data.shows} today={koreaDate} />
+          : <p id="this-week" className="mt-8">Weekly results are temporarily unavailable.</p>}
 
         <section className="mt-14" aria-labelledby="home-rankings-title">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b-2 pb-3">

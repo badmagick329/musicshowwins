@@ -71,7 +71,12 @@ export const EPISODE_STATUS_TEXT: Record<EpisodeStatus["status"], string> = {
 export function formatWeekRange(start: string, end: string) {
   const day = (value: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
   const month = (value: string) => new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
-  return month(start) === month(end) ? `${day(start)}–${day(end)} ${month(end)}` : `${day(start)} ${month(start)} – ${day(end)} ${month(end)}`;
+  const firstYear = start.slice(0, 4);
+  const lastYear = end.slice(0, 4);
+  const range = month(start) === month(end)
+    ? `${day(start)}–${day(end)} ${month(end)}`
+    : `${day(start)} ${month(start)}${firstYear === lastYear ? "" : " " + firstYear} – ${day(end)} ${month(end)}`;
+  return `${range} ${lastYear}`;
 }
 
 export function formatSlotDay(date: string) {

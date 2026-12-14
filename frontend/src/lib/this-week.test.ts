@@ -70,8 +70,9 @@ describe("this week", () => {
   });
 
   it("formats compact ranges and slot days", () => {
-    expect(formatWeekRange("2026-09-21", "2026-09-27")).toBe("21–27 Sept");
-    expect(formatWeekRange("2026-09-28", "2026-10-04")).toBe("28 Sept – 4 Oct");
+    expect(formatWeekRange("2026-09-21", "2026-09-27")).toBe("21–27 Sept 2026");
+    expect(formatWeekRange("2026-09-28", "2026-10-04")).toBe("28 Sept – 4 Oct 2026");
+    expect(formatWeekRange("2026-12-28", "2027-01-03")).toBe("28 Dec 2026 – 3 Jan 2027");
     expect(formatSlotDay("2026-09-27")).toBe("Sun 27 Sept");
   });
 });
