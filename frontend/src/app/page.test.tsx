@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -20,21 +21,28 @@ describe("homepage banner", () => {
   it("adds only the five historical comparisons to the default homepage and rolls back cleanly", async () => {
     const render = async (params = {}) => renderToStaticMarkup(await Home({ searchParams: Promise.resolve(params) }));
     const original = await render();
-    expect(original).not.toContain("Five winning runs");
+    expect(original).not.toContain("From the archive");
     vi.stubEnv("HOME_RUNS", "1");
     try {
       const html = await render();
       const block = html.match(/<section aria-labelledby="winning-runs"[\s\S]*?<\/section>/)?.[0];
-      expect(block).toBeTruthy();
+      expect(block).toContain("From the archive");
+      expect(block).toContain("How many shows does it take to win ten trophies?");
       expect(html.replace(block!, "")).toBe(original);
-      expect([...block!.matchAll(/href="([^"]+)"/g)].map(match => match[1])).toEqual([
-        "/artists/wayv", "/artists/kiss-of-life", "/artists/aespa", "/artists/zico", "/artists/exo",
+      const table = document.createElement("div");
+      table.innerHTML = block!;
+      expect([...table.querySelectorAll("tbody tr")].map(row => [
+        row.querySelector("a")?.getAttribute("href"),
+        ...[...row.querySelectorAll("td")].map(cell => cell.textContent),
+      ])).toEqual([
+        ["/artists/exo", "18", "6"],
+        ["/artists/aespa", "10", "4"],
+        ["/artists/zico", "10", "3"],
+        ["/artists/wayv", "3", "3"],
+        ["/artists/kiss-of-life", "2", "2"],
       ]);
-      expect(block).toContain("18 wins across 6 shows");
-      expect(block).toContain("10 wins across 4 shows");
-      expect(block).toContain("10 wins across 3 shows");
-      expect(await render({ search: "EXO" })).not.toContain("Five winning runs");
-      expect(await render({ rankings: "all-time" })).not.toContain("Five winning runs");
+      expect(await render({ search: "EXO" })).not.toContain("From the archive");
+      expect(await render({ rankings: "all-time" })).not.toContain("From the archive");
     } finally {
       vi.unstubAllEnvs();
     }
