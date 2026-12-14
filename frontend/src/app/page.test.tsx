@@ -17,6 +17,30 @@ vi.mock("@/components/artist-search", () => ({ ArtistSearch: () => null }));
 import Home from "./page";
 
 describe("homepage banner", () => {
+  it("adds only the five historical comparisons to the default homepage and rolls back cleanly", async () => {
+    const render = async (params = {}) => renderToStaticMarkup(await Home({ searchParams: Promise.resolve(params) }));
+    const original = await render();
+    expect(original).not.toContain("Five winning runs");
+    vi.stubEnv("HOME_RUNS", "1");
+    try {
+      const html = await render();
+      const block = html.match(/<section aria-labelledby="winning-runs"[\s\S]*?<\/section>/)?.[0];
+      expect(block).toBeTruthy();
+      expect(html.replace(block!, "")).toBe(original);
+      expect([...block!.matchAll(/href="([^"]+)"/g)].map(match => match[1])).toEqual([
+        "/artists/wayv", "/artists/kiss-of-life", "/artists/aespa", "/artists/zico", "/artists/exo",
+      ]);
+      expect(block).toContain("18 wins across 6 shows");
+      expect(block).toContain("10 wins across 4 shows");
+      expect(block).toContain("10 wins across 3 shows");
+      expect(await render({ search: "EXO" })).not.toContain("Five winning runs");
+      expect(await render({ rankings: "all-time" })).not.toContain("Five winning runs");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await render()).toBe(original);
+  });
+
   it("uses the simplified copy without the redundant archive panel", async () => {
     const html = renderToStaticMarkup(await Home({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("K-pop music show wins &amp; artist rankings");

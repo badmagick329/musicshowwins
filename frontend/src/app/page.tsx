@@ -13,6 +13,7 @@ import { getHomeData } from "@/lib/api";
 import { archiveToday } from "@/lib/rankings";
 import { addDays, formatWeekRange, koreaToday, weekStart } from "@/lib/this-week";
 import { ThisWeek } from "@/components/this-week";
+import { WinningRuns } from "@/components/winning-runs";
 import { noIndexFollow, siteDescription, siteName, siteUrl } from "@/lib/seo";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ search?: string | string[]; rankings?: string | string[] }> }): Promise<Metadata> {
@@ -101,6 +102,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           </div>
         </section>
 
+        {process.env.HOME_RUNS === "1" && !query.trim() && period === "year" && <WinningRuns />}
         <section id="shows" className="mt-14">
           <SectionHeading title="Music shows" action={<Link href="/shows" className="compact-link-target text-sm font-bold text-link-pink">All shows</Link>} />
           <MusicShowList shows={data.shows} />
