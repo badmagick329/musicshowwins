@@ -43,7 +43,9 @@ def test_sitemap_and_detail_offer_only_substantial_pages_for_indexing(archive):
 
     # Alpha's two wins make its page indexable; one win each leaves Beta and both
     # songs out of search.
-    assert client.get("/api/v1/sitemap").data == {
+    response = client.get("/api/v1/sitemap")
+    assert response["X-Sitemap-Counts"] == "1,0"
+    assert response.data == {
         "artists": [
             {"id": artist_a.pk, "latest_win_date": date(2025, 1, 1), "slug": "alpha"},
         ],
@@ -70,7 +72,9 @@ def test_sitemap_and_detail_offer_only_substantial_pages_for_indexing(archive):
     moment.status = WinMoment.Status.PUBLISHED
     moment.save()
 
-    sitemap = client.get("/api/v1/sitemap").data
+    response = client.get("/api/v1/sitemap")
+    assert response["X-Sitemap-Counts"] == "2,2"
+    sitemap = response.data
     assert [a["slug"] for a in sitemap["artists"]] == ["alpha", "beta"]
     assert [s["id"] for s in sitemap["songs"]] == [song_a.pk, song_b.pk]
     assert client.get(f"/api/v1/songs/{song_a.pk}").data["indexable"] is True

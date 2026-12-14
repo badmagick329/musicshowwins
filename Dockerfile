@@ -35,7 +35,7 @@ FROM python:3.13-slim-bookworm AS runtime
 COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 RUN groupadd --system --gid 10001 kpopwins \
     && useradd --system --uid 10001 --gid kpopwins --home-dir /app kpopwins \
-    && install --directory --owner=kpopwins --group=kpopwins --mode=0755 /app
+    && install --directory --owner=kpopwins --group=kpopwins --mode=0755 /app /app/sitemap
 WORKDIR /app
 COPY --from=python-builder --chown=kpopwins:kpopwins /opt/venv /opt/venv
 COPY --from=python-builder --chown=kpopwins:kpopwins /build/manage.py ./manage.py

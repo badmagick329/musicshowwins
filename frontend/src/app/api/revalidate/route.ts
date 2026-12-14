@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { publicArchiveCacheTag, warmCanonicalArchivePages } from "@/lib/api-server";
+import { publishSitemap } from "@/lib/sitemap";
 
 function validSecret(request: Request) {
   const configured = process.env.CACHE_REVALIDATION_SECRET;
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
     return Response.json({ revalidated: true });
   }
   try {
-    await warmCanonicalArchivePages();
+    await Promise.all([warmCanonicalArchivePages(), publishSitemap()]);
     return Response.json({ warmed: true });
   } catch {
     return Response.json(

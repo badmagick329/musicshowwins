@@ -1,5 +1,6 @@
 """Exercise cache identity across compiled standalone entry points, not mocks."""
 
+import hashlib
 import json
 import os
 import socket
@@ -10,6 +11,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -22,6 +24,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def check_inside_image():
     calls = []
     rejected = {"/api/v1/artists/9"}
+    catalogue = {"artists": [{"id": 8, "slug": "artist-8"}], "songs": [{"id": 7}]}
 
     class Backend(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -29,6 +32,11 @@ def check_inside_image():
             status = 429 if self.path in rejected else 200
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
+            if self.path == "/api/v1/sitemap" and status == 200:
+                self.send_header("X-Sitemap-Counts", "1,1")
+                self.end_headers()
+                self.wfile.write(json.dumps(catalogue).encode())
+                return
             if status == 429:
                 self.send_header("Retry-After", "42")
             self.end_headers()
@@ -50,6 +58,7 @@ def check_inside_image():
         "DJANGO_API_BASE_URL": "http://127.0.0.1:18000/api/v1",
         "INTERNAL_API_SECRET": "test-internal",
         "CACHE_REVALIDATION_SECRET": "test-warm",
+        "SITEMAP_DIRECTORY": "/app/sitemap",
     }
     opener = urllib.request.build_opener(NoRedirect)
 
@@ -86,6 +95,8 @@ def check_inside_image():
                         raise RuntimeError("Standalone server did not start")
                     time.sleep(0.2)
 
+            assert request("/sitemap.xml")[0] == 503, "Unseeded sitemap served"
+            assert not calls, "Sitemap GET contacted Django"
             for path in ("/artists/0008", "/artists/8"):
                 status, headers, body = request(path)
                 assert status == 308, (path, status, body)
@@ -123,6 +134,27 @@ def check_inside_image():
             )
             assert request("/artists")[0] == 200
             assert len(calls) == before, "Public reads did not reuse warmed data"
+
+            status, headers, xml = request("/sitemap.xml")
+            assert status == 200 and headers.get_content_type() == "application/xml"
+            assert hashlib.sha256(xml).hexdigest() == headers["X-Sitemap-Version"]
+            assert len(calls) == before, "Sitemap GET missed its snapshot"
+            urls = [node.text for node in ET.fromstring(xml).findall(".//{*}loc")]
+            assert len(urls) == 9 and "https://kpopwins.info/songs/7" in urls
+            rejected.add("/api/v1/sitemap")
+            assert request("/api/revalidate", action="warm")[0] == 502
+            assert request("/sitemap.xml")[2] == xml
+            rejected.remove("/api/v1/sitemap")
+            catalogue["songs"] = []
+            assert request("/api/revalidate", action="warm")[0] == 502
+            assert request("/sitemap.xml")[2] == xml
+            catalogue["songs"] = [{"id": 9}]
+            assert request("/api/revalidate", action="warm")[0] == 200
+            status, fresh, updated = request("/sitemap.xml")
+            assert status == 200
+            assert b"/songs/7" not in updated and b"/songs/9" in updated
+            assert fresh["X-Sitemap-Version"] != headers["X-Sitemap-Version"]
+            print("Sitemap boot, warming, failure retention and replacement passed.")
 
             for path in ("/artists/9", "/backend-api/artists/9"):
                 status, headers, body = request(path)

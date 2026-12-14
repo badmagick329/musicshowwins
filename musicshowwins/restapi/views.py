@@ -59,12 +59,14 @@ class Sitemap(APIView):
         fields = ("id", "latest_win_date")
         artists = indexable_artists_queryset().filter(indexable=True)
         songs = indexable_songs_queryset().filter(indexable=True)
-        return Response(
-            {
-                "artists": list(artists.values(*fields, "slug")),
-                "songs": list(songs.values(*fields)),
-            }
-        )
+        data = {
+            "artists": list(artists.values(*fields, "slug")),
+            "songs": list(songs.values(*fields)),
+        }
+        # A shorter response can be a legitimate eligibility change. Give the
+        # publisher a completeness check independent of yesterday's snapshot.
+        counts = f"{len(data['artists'])},{len(data['songs'])}"
+        return Response(data, headers={"X-Sitemap-Counts": counts})
 
 
 def _integer(

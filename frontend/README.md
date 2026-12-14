@@ -28,7 +28,7 @@ Route rendering and metadata use the server-side Django API URL. Interactive
 archive views use TanStack Query in the browser through the same-origin
 `/backend-api` proxy, so the Django URL is never bundled for browsers.
 
-SSR, metadata, sitemap and browser GETs share successful JSON cached
+SSR, metadata and browser GETs share successful JSON cached
 by canonical upstream URL for 24 hours under `public-archive`. The cache strips
 unknown parameters, normalizes supported values and rejects malformed or
 oversized inputs before fetching. Backend failures, including 429, are uncached.
@@ -44,6 +44,15 @@ probe checks real cross-entry reuse, warming and 429 recovery with a local stub.
 Cache refresh is two authenticated POSTs: `/api/revalidate?action=invalidate`,
 then `/api/revalidate?action=warm`. Invalidation must finish first because Next
 flushes it at request completion; warming in that request would expire new data.
+
+With `SITEMAP_DIRECTORY` set to a writable persistent volume, authenticated
+warming also publishes a complete sitemap. Django supplies eligible rows and
+`X-Sitemap-Counts` (artists,songs). Public `/sitemap.xml` reads only the saved
+snapshot, returning 503 before the first successful warm. Failed refreshes leave
+the previous XML in place. Check `X-Sitemap-Version` (SHA-256 of the XML) and
+`X-Sitemap-Age` (seconds since publication). Without this directory the route
+generates XML on demand against the public read budget. The optional homepage
+comparison is off unless `HOME_RUNS=1`.
 
 POST is supported only for corrections, with a 32 KiB cap checked against both
 declared length and streamed bytes. Excess input is cancelled and returns 413
