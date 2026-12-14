@@ -17,8 +17,9 @@ export function WinningRuns() {
       <h2 id="winning-runs" className="border-b-2 pb-3 font-heading text-xl font-bold sm:text-2xl">From the archive</h2>
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[2fr_3fr] lg:gap-12">
         <div>
-          <h3 className="text-balance font-heading text-lg font-bold leading-snug sm:text-xl">How many shows does it take to win ten trophies?</h3>
-          <p className="mt-2 max-w-prose">aespa’s “Rich Man” won ten trophies across four shows. Zico’s “Any Song” matched that total on three, with four wins on Show! Music Core alone.</p>
+          <h3 className="text-balance font-heading text-lg font-bold leading-snug sm:text-xl">How do music show wins add up?</h3>
+          <p className="mt-2 max-w-prose">EXO’s “Call Me Baby” collected 18 trophies across six shows. Zico’s “Any Song” earned ten across just three, while WayV’s “Frequency” won once on each of three different shows.</p>
+          <p className="mt-2">Here’s how five songs from the archive compare.</p>
         </div>
         <table className="w-full border border-border bg-card text-right tabular-nums">
           <caption className="sr-only">Recorded wins and distinct music shows won by each song, from its first award to its last</caption>

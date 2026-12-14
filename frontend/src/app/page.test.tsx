@@ -27,7 +27,8 @@ describe("homepage banner", () => {
       const html = await render();
       const block = html.match(/<section aria-labelledby="winning-runs"[\s\S]*?<\/section>/)?.[0];
       expect(block).toContain("From the archive");
-      expect(block).toContain("How many shows does it take to win ten trophies?");
+      expect(block).toContain("How do music show wins add up?");
+      expect(block).toContain("Here’s how five songs from the archive compare.");
       expect(html.replace(block!, "")).toBe(original);
       const table = document.createElement("div");
       table.innerHTML = block!;
