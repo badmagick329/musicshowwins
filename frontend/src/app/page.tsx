@@ -61,7 +61,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <h1 className="font-heading text-[28px] font-bold leading-tight tracking-tight text-surface-berry-foreground sm:text-[32px]">K-pop music show wins &amp; artist rankings</h1>
           <p className="mt-2 text-base text-surface-berry-foreground/80">Explore recorded wins since 2014 by artist, song and show.</p>
           <div className="flex flex-wrap items-baseline gap-x-5">
-            <a href="#this-week" className="mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4">
+            <a href="#this-week" className="mt-4 inline-flex min-h-11 items-center font-bold text-surface-berry-foreground underline underline-offset-4">
               This week · {formatWeekRange(monday, addDays(monday, 6))} (KST) ↓
             </a>
             <TopWinsThisYearLink />
