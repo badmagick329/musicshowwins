@@ -16,12 +16,14 @@ from main.results.calendar import KST
 
 OFFICIAL_HOSTS = {
     "show-k-pop": {"www.arirang.com", "showkpop.com", "www.showkpop.com"},
-    "the-show": {"programs.sbs.co.kr"},
+    # www.sbs.co.kr hosts the dated channel schedule, the only official proof
+    # that an SBS music show did not air.
+    "the-show": {"programs.sbs.co.kr", "www.sbs.co.kr"},
     "show-champion": {"www.mbcplus.com"},
     "m-countdown": {"www.mnetplus.world"},
     "music-bank": {"program.kbs.co.kr", "pbbs.kbs.co.kr"},
     "music-core": {"program.imbc.com"},
-    "inkigayo": {"programs.sbs.co.kr"},
+    "inkigayo": {"programs.sbs.co.kr", "www.sbs.co.kr"},
 }
 REPORT_HOSTS = {
     "Soompi": {"www.soompi.com"},

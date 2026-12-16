@@ -133,6 +133,65 @@ def test_conflict_withdrawal_and_confirmation(admin_client, gap):
     public_results(1)
 
 
+SOOMPI = dict(
+    url="https://www.soompi.com/article/12",
+    origin="Soompi",
+    artist="A",
+    song="First",
+    outcome="winner",
+)
+
+
+def test_reviewer_confirmation_is_the_second_source(admin_client, admin_user, gap):
+    assert review(admin_client, gap, "attach", **SOOMPI).status_code == 302
+    assert gap.state == "open"
+    public_results(0)
+    assert review(admin_client, gap, "confirm").status_code == 302
+    assert gap.state == "resolved" and gap.reason == "winner"
+    attestation = gap.evidence.get(kind="reviewer")
+    assert attestation.publisher == admin_user.username
+    assert [s["publisher"] for s in gap.public_sources] == ["Soompi"]
+    public_results(1)
+    # A later sweep that sees new evidence must not reopen the attested win.
+    reconcile(gap.show, gap.date, checks={"MBC": "ok"})
+    gap.refresh_from_db()
+    assert gap.state == "resolved"
+    public_results(1)
+    assert f"#{attestation.pk}" not in str(
+        admin_client.get(detail(gap)).context["form"]["withdraw"]
+    )
+
+
+def test_reviewer_confirmation_outranks_a_special_episode(admin_client, gap):
+    special = dict(url=CHART, outcome="special")
+    assert review(admin_client, gap, "no_award", **special).status_code == 302
+    assert EpisodeStatus.objects.get(show=gap.show, date=DATE).status == "special"
+    assert review(admin_client, gap, "reopen").status_code == 302
+    assert review(admin_client, gap, "attach", **SOOMPI).status_code == 302
+    # The programme's own claim still stands, so it has to be withdrawn first.
+    assert review(admin_client, gap, "confirm").status_code == 200
+    public_results(0)
+    claim = gap.evidence.get(outcome="special", current=True)
+    assert review(admin_client, gap, "attach", withdraw=claim.pk).status_code == 302
+    assert review(admin_client, gap, "confirm").status_code == 302
+    assert gap.state == "resolved" and gap.reason == "winner"
+    assert not EpisodeStatus.objects.exists()
+    public_results(1)
+
+
+def test_reviewer_cannot_confirm_a_reddit_lead(admin_client, gap):
+    lead = dict(
+        url="https://old.reddit.com/r/kpop/comments/123",
+        artist="A",
+        song="First",
+        outcome="winner",
+    )
+    assert review(admin_client, gap, "attach", **lead).status_code == 302
+    assert review(admin_client, gap, "confirm").status_code == 200
+    assert not gap.evidence.filter(kind="reviewer").exists()
+    public_results(0)
+
+
 @pytest.mark.parametrize("outcome", ["no_winner", "postponed"])
 def test_sourced_no_award_reopen_stale_and_replay(admin_client, gap, outcome):
     original = gap.version

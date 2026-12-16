@@ -71,7 +71,10 @@ class ReviewForm(forms.Form):
         self.gap = gap
         self.claims = {
             str(e.pk): e
-            for e in gap.evidence.filter(current=True).exclude(outcome="withdrawn")
+            for e in gap.evidence.filter(current=True)
+            .exclude(outcome="withdrawn")
+            # An attestation has no source to disprove; reopen the date instead.
+            .exclude(kind="reviewer")
         }
         self.fields["withdraw"].choices = [("", "None")] + [
             (pk, f"#{pk} {e.publisher} · {e.outcome} {e.artist} {e.song}")

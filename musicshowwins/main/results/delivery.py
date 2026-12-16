@@ -119,6 +119,12 @@ def public_link(url):
                 "post_no",
                 "search-id",
                 "filter-chip-type",
+                # Broadcaster schedule pages are addressed by channel and date.
+                "type",
+                "channel",
+                "pmDate",
+                "categoryid",
+                "channelSeq",
             }
             and re.fullmatch(r"[\w-]+", v)
         ]
@@ -176,7 +182,8 @@ def snapshot(gap):
             "2. Check the official chart and independent reporting. Confirm the Korean "
             "date, artist and song. No broadcast can still mean an online trophy.",
             "3. Require one official result or two independent reputable reports. "
-            "Hold conflicts. Wikipedia and Reddit alone cannot verify a win. "
+            "The owner's confirmation counts as the second report. Hold conflicts. "
+            "Wikipedia and Reddit alone cannot verify a win. "
             "Use Django admin to record evidence and decide. If insufficient, "
             "record what is missing and leave open.",
             "4. Check cache refresh (retry `python manage.py refresh_public_cache`), "

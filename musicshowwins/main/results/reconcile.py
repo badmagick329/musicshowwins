@@ -129,6 +129,8 @@ def eligible(evidence):
     if any(e.kind == "official" for e in evidence):
         return True
     reports = [e for e in evidence if e.kind == "report" and normalize_key(e.origin)]
+    if reports and any(e.kind == "reviewer" for e in evidence):
+        return True
     return any(
         normalize_key(a.origin) != normalize_key(b.origin)
         and a.publisher != b.publisher
@@ -136,6 +138,41 @@ def eligible(evidence):
         for a in reports
         for b in reports
     )
+
+
+def attest(gap, rows, actor, dry_run):
+    """Record the confirming reviewer as the second source for a lone report.
+
+    The owner ruled on 2026-12-16 that a reviewer who confirms a winner counts
+    as the second independent source. The attestation is stored as evidence so
+    the win stays eligible when the date is decided again, and so the history
+    shows who vouched for it. A Reddit lead or a Wikipedia row alone still
+    cannot carry a win, and competing winner claims must be withdrawn first.
+    """
+    winners = [r for r in rows if r.outcome == "winner" and r.kind == "report"]
+    if (
+        not any(normalize_key(e.origin) for e in winners)
+        or eligible([r for r in rows if r.outcome == "winner"])
+        or len({identity(e) for e in winners}) != 1
+    ):
+        return
+    report = winners[0]
+    row = ResultEvidence(
+        gap=gap,
+        publisher=actor[:100],
+        kind="reviewer",
+        origin="reviewer",
+        # No public page backs an attestation; the decision history names it.
+        url="",
+        artist=report.artist,
+        song=report.song,
+        outcome="winner",
+        online_only=report.online_only,
+        matched_song=report.matched_song,
+    )
+    if not dry_run:
+        row.save()
+    rows.append(row)
 
 
 def snapshot(gap):
@@ -196,6 +233,9 @@ def decide(gap, rows, win, status, now, *, history, action):
         status
         and status.status not in ("not_aired", "postponed")
         and not (history and status.source_page_id)
+        # A confirmation outranks the stored status. Current claims that still
+        # carry that status remain in `facts` and block it as a conflict.
+        and action != "confirm"
     ):
         choices.add(status.status)
     if action in ("insufficient", "correction", "reopen"):
@@ -327,11 +367,8 @@ def reconcile(
         }
         if "ok" in checks.values():
             gap.last_success = now
-    if (
-        action == "confirm"
-        and not win
-        and (not status or status.status in ("not_aired", "postponed"))
-    ):
+    if action == "confirm" and not win:
+        attest(gap, rows, actor, dry_run)
         confirm_identity(rows, dry_run)
     digest = hashlib.sha256(
         repr(
@@ -369,7 +406,9 @@ def reconcile(
     gap.state, gap.reason = state, why
     if accepted:
         gap.public_sources = [
-            {"publisher": e.publisher, "url": e.url} for e in accepted
+            {"publisher": e.publisher, "url": e.url}
+            for e in accepted
+            if e.kind != "reviewer"
         ]
     elif state == "open":
         gap.public_sources = []
