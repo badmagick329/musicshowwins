@@ -40,6 +40,27 @@ def check_inside_image():
             if status == 429:
                 self.send_header("Retry-After", "42")
             self.end_headers()
+            if self.path == "/api/v1/wins?ordering=-date&page=1":
+                # One trusted page backs multiple browser pages. A private
+                # pagination URL and surplus fields must stay server-side.
+                data = {
+                    "count": 101,
+                    "next": "http://127.0.0.1:18000/api/v1/wins?page=2",
+                    "previous": None,
+                    "results": [
+                        {
+                            "id": i,
+                            "song": {"artist": {"id": 8}},
+                            "show": {},
+                            "references": [],
+                            "milestones": {},
+                            "private": "internal-only",
+                        }
+                        for i in range(1, 101)
+                    ],
+                }
+                self.wfile.write(json.dumps(data).encode())
+                return
             data = (
                 {"id": 8, "slug": "artist-8"}
                 if self.path.split("?")[0].split("/")[-1].isdigit()
@@ -128,10 +149,18 @@ def check_inside_image():
             ), "Warming consumed the public allowance"
             time.sleep(0.25)
             before = len(calls)
-            assert (
-                request("/backend-api/artists?ordering=-total_wins,name&page=1")[0]
-                == 200
-            )
+            assert request("/backend-api/artists")[0] == 404
+            path = "/backend-api/wins"
+            for start in (1, 21):
+                status, _, body = request(path)
+                assert status == 200
+                assert b"internal-only" not in body and b"127.0.0.1" not in body
+                page = json.loads(body)
+                assert [row["id"] for row in page["results"]] == list(
+                    range(start, start + 20)
+                )
+                path = page["next"]
+                assert path.startswith("/backend-api/wins?")
             assert request("/artists")[0] == 200
             assert len(calls) == before, "Public reads did not reuse warmed data"
 
@@ -160,6 +189,7 @@ def check_inside_image():
                 status, headers, body = request(path)
                 assert status == 429, (path, status, body)
                 assert headers["Retry-After"] == "42"
+                assert "no-store" in headers["Cache-Control"]
             rejected.clear()
             assert request("/artists/9")[0] == 308, "429 poisoned the cache"
             assert all(
