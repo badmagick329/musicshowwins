@@ -5,7 +5,7 @@
 A searchable archive of every K-pop music show win since 2014, with win counts,
 rankings and histories by artist, song, show and year.
 
-**Live:** [kpopwins.info](https://kpopwins.info) · **API docs:** [api.kpopwins.info/api/docs](https://api.kpopwins.info/api/docs/)
+**Live:** [kpopwins.info](https://kpopwins.info)
 
 [![KpopWins home page](.github/readme/home.png)](https://kpopwins.info)
 
@@ -15,7 +15,7 @@ rankings and histories by artist, song, show and year.
   reports can establish a winner. Unmatched credits, contradictions and
   overdue results enter Django admin review. Wikipedia reconciles reviewed
   history daily. Win videos still require reviewed manifests.
-- **API and frontend.** A read-only Django REST API with OpenAPI docs feeds a
+- **API and frontend.** A private Django REST API with OpenAPI docs feeds a
   Next.js App Router frontend with tag-based caching and warming.
 
 ```mermaid
@@ -153,7 +153,17 @@ as rejected audit issues and are not restored as dated wins.
 
 ## API
 
-The API is read-only apart from public correction submissions:
+Browse the public archive at [kpopwins.info](https://kpopwins.info). The Django
+catalogue, schema and documentation require a server-side GET with
+`X-KpopWins-Internal-Key` set to `INTERNAL_API_SECRET`. Missing or incorrect
+keys return JSON 403. Keep this secret out of browser code. The only public
+API operation is submitting a correction, limited to five requests per hour
+per client in each Django worker.
+
+With `DEBUG=1`, direct loopback requests can omit the key even when a secret
+is configured. This supports [Swagger](http://127.0.0.1:8000/api/docs/) and
+the local operator workflow. An incorrect key still fails. The temporary
+Django HTML pages are limited to direct loopback requests in debug mode.
 
 ```text
 /api/v1/shows
@@ -173,11 +183,11 @@ The API is read-only apart from public correction submissions:
 
 Collection endpoints use page-number pagination (100 by default) and support
 search, artist, song, show, year, date range, ordering, and leaderboard filters
-where applicable. Anonymous requests are throttled at 60 per minute.
+where applicable.
 
 ### Public archive caching
 
-The Next.js frontend caches public API GET responses for 24 hours under one
+The Next.js frontend caches catalogue GET responses for 24 hours under one
 `public-archive` tag. Cache keys include the full URL, so pages, searches,
 filters, pagination, and detail records are cached independently. Committed
 result changes queue a refresh. A later non-dry run retries failed refreshes
@@ -195,7 +205,7 @@ frontend cache misses carry `X-KpopWins-Public-Read: 1` and share a database-bac
 budget of 600 GETs per fixed minute across workers and replicas. Cache hits
 remain usable after exhaustion; rejected misses receive 429 with `Retry-After`.
 Trusted private consumers and explicit warming omit that marker and bypass the
-anonymous throttle. Production must also set the same `CACHE_REVALIDATION_SECRET`
+shared budget. Production must also set the same `CACHE_REVALIDATION_SECRET`
 for both services, and configure Django's `CACHE_REVALIDATION_URL` to the frontend's
 `/api/revalidate` endpoint. Public POSTs remain uncached and retain their
 per-visitor throttling.

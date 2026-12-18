@@ -7,6 +7,7 @@ os.environ["DEBUG"] = "1"
 from .settings import *  # noqa: F401,F403
 
 DEBUG = False
+INTERNAL_API_SECRET = "test-internal"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",

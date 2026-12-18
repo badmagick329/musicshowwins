@@ -1,3 +1,4 @@
+import { historyWin } from "@/lib/public-win";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -95,7 +96,7 @@ export default async function ArtistPage({ params, searchParams = Promise.resolv
         {crowns.length > 0 && <TripleCrowns crowns={crowns} />}
       </section>
 
-      <ArtistWinsByYear artist={artist} wins={wins} initialYear={parseArtistYear(year)} />
+      <ArtistWinsByYear artist={{ id: artist.id, name: artist.name }} wins={wins.map(historyWin)} initialYear={parseArtistYear(year)} />
     </main>
     </>
   );

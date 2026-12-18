@@ -2,10 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { GET, POST } from "./route";
-import { resetProxyRateLimit } from "@/lib/proxy-rate-limit";
 
 afterEach(() => {
-  resetProxyRateLimit();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -25,7 +23,7 @@ describe("backend API proxy", () => {
     vi.stubGlobal("fetch", fetchMock);
     const response = await GET(new NextRequest("http://localhost:3000/backend-api/leaderboards/artists?date_from=2026-01-01"), context("leaderboards", "artists"));
     expect(response.status).toBe(200);
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("http://127.0.0.1:8000/api/v1/leaderboards/artists?date_from=2026-01-01");
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("http://127.0.0.1:8000/api/v1/leaderboards/artists?date_from=2026-01-01&page=1");
   });
 
   it("proxies GET requests with query strings and preserves status and content type", async () => {
@@ -35,7 +33,13 @@ describe("backend API proxy", () => {
       void input;
       void init;
       return new Response(JSON.stringify({
-        count: 1,
+        count: 101,
+        previous: null,
+        results: Array.from({ length: 100 }, (_, id) => ({
+          id, song: { id, title: "Song", artist: { name: "Artist" }, total_wins: 5 }, show: { slug: "test" },
+          references: [{ reference_type: "video", url: "https://example.org", external_id: "hidden" }],
+          milestones: { song_win: 2 }, moment: { body: "hidden" },
+        })),
         next: "https://backend:8000/api/v1/wins?page=3",
       }), {
         status: 206,
@@ -59,7 +63,7 @@ describe("backend API proxy", () => {
     expect(options).toBeDefined();
     if (!options) throw new Error("Expected proxy request options");
     const headers = new Headers(options.headers);
-    expect(String(url)).toBe("http://backend:8000/api/v1/wins?show=music-bank&page=2");
+    expect(String(url)).toBe("http://backend:8000/api/v1/wins?show=music-bank&ordering=-date&page=1");
     expect(headers.get("X-Forwarded-Proto")).toBe("https");
     expect(headers.get("X-KpopWins-Internal-Key")).toBe("internal-secret");
     expect(headers.get("X-KpopWins-Public-Read")).toBe("1");
@@ -71,11 +75,24 @@ describe("backend API proxy", () => {
     expect(response.status).toBe(206);
     expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
     const body = await response.text();
-    expect(JSON.parse(body)).toEqual({
-      count: 1,
-      next: "/backend-api/wins?page=3",
+    const data = JSON.parse(body);
+    expect(data).toMatchObject({
+      count: 101,
+      next: "/backend-api/wins?show=music-bank&ordering=-date&page=3",
+      previous: "/backend-api/wins?show=music-bank&ordering=-date&page=1",
     });
+    expect(data.results.map((row: { id: number }) => row.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 20));
+    expect(data.results[0].references).toEqual([{ reference_type: "video", url: "https://example.org" }]);
+    expect(body).not.toMatch(/hidden|total_wins/);
     expect(body).not.toContain("backend:8000");
+  });
+
+  it("passes through correction throttling without caching a visitor's denial", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ detail: "Wait" }, { status: 429, headers: { "Retry-After": "17" } })));
+    const response = await POST(new NextRequest("https://kpopwins.info/backend-api/corrections", { method: "POST", body: "{}" }), context("corrections"));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("17");
+    expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
   it("proxies POST bodies and their content type", async () => {
@@ -201,7 +218,7 @@ describe("backend API proxy", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([[".."], ["."], ["wins", ""]])("rejects unsafe path segments %j without fetching", async (...path) => {
+  it.each([["artists"], ["artists", "twice"], ["episodes"], ["sitemap"], ["corrections"], [".."], ["."], ["wins", ""]])("rejects unsafe path segments %j without fetching", async (...path) => {
     vi.stubEnv("DJANGO_API_BASE_URL", "http://backend:8000/api/v1");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -211,53 +228,6 @@ describe("backend API proxy", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ detail: "Not found." });
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("limits GETs by the last forwarded IP and allows another IP", async () => {
-    vi.stubEnv("DJANGO_API_BASE_URL", "http://backend:8000/api/v1");
-    const fetchMock = vi.fn(async () => new Response("{}", { headers: { "Content-Type": "application/json" } }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    for (let index = 0; index < 120; index += 1) {
-      await GET(new NextRequest("https://kpopwins.info/backend-api/wins", {
-        headers: { "x-forwarded-for": `spoofed-${index}, 203.0.113.25` },
-      }), context("wins"));
-    }
-    const limited = await GET(new NextRequest("https://kpopwins.info/backend-api/wins", {
-      headers: { "x-forwarded-for": "another-spoof, 203.0.113.25" },
-    }), context("wins"));
-    const otherClient = await GET(new NextRequest("https://kpopwins.info/backend-api/wins", {
-      headers: { "x-forwarded-for": "203.0.113.26" },
-    }), context("wins"));
-
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get("Retry-After")).toBeTruthy();
-    expect(await limited.json()).toEqual({ detail: "Too many requests." });
-    expect(otherClient.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(121);
-  });
-
-  it("resets the GET window after 60 seconds and does not count POSTs", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-24T12:00:00Z"));
-    vi.stubEnv("DJANGO_API_BASE_URL", "http://backend:8000/api/v1");
-    const fetchMock = vi.fn(async () => new Response("{}", { headers: { "Content-Type": "application/json" } }));
-    vi.stubGlobal("fetch", fetchMock);
-    const clientHeaders = { "x-forwarded-for": "203.0.113.25" };
-
-    await POST(new NextRequest("https://kpopwins.info/backend-api/corrections", {
-      method: "POST", headers: { ...clientHeaders, "Content-Type": "application/json" }, body: "{}",
-    }), context("corrections"));
-    for (let index = 0; index < 120; index += 1) {
-      await GET(new NextRequest("https://kpopwins.info/backend-api/wins", { headers: clientHeaders }), context("wins"));
-    }
-    const limited = await GET(new NextRequest("https://kpopwins.info/backend-api/wins", { headers: clientHeaders }), context("wins"));
-    vi.advanceTimersByTime(60_000);
-    const afterReset = await GET(new NextRequest("https://kpopwins.info/backend-api/wins", { headers: clientHeaders }), context("wins"));
-
-    expect(limited.status).toBe(429);
-    expect(afterReset.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(122);
   });
 
   it("returns a generic failure without exposing the internal URL", async () => {

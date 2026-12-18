@@ -1,3 +1,4 @@
+import type { ListWin } from "./public-win";
 import type { Win } from "@/lib/api-shared";
 
 // The catalogue starts in 2014, so ordinals for that year may omit earlier wins.
@@ -15,7 +16,7 @@ export function ordinal(value: number) {
  * At most one label for the few wins worth calling out in long histories.
  * Wording says "recorded" because the catalogue cannot establish a career first.
  */
-export function notableTag(win: Win): string | null {
+export function notableTag(win: ListWin): string | null {
   const { artist_win, song_show_win, song_win } = win.milestones;
   if (win.date.startsWith(COVERAGE_START_YEAR)) return null;
   if (artist_win === 1 || ARTIST_MILESTONES.has(artist_win)) return `${ordinal(artist_win)} recorded win for ${win.song.artist.name}`;

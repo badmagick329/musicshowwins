@@ -109,6 +109,7 @@ def test_shipped_debuts_file_is_valid():
 def test_artist_detail_exposes_debut(client):
     Artist.objects.create(name="Riize")
     import_debuts(document(("riize", "2023-09-04")))
+    client.defaults["HTTP_X_KPOPWINS_INTERNAL_KEY"] = "test-internal"
     response = client.get("/api/v1/artists/riize")
     # Leave the shared anonymous throttle budget to the API suite.
     cache.clear()

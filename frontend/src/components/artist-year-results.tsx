@@ -1,15 +1,16 @@
 "use client";
+import type { HistoryWin } from "@/lib/public-win";
 import Link from "next/link";
-import type { Win } from "@/lib/api-shared";
+
 import { EmptyState, ShowWinsStrip } from "@/components/data-display";
 import { buildShowBreakdown } from "@/lib/artist-profile";
 import { ArtistWinHistory } from "@/components/artist-win-history";
 import { WinMoments } from "@/components/win-moments";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export function ArtistYearResults({ wins }: { wins: Win[] }) {
+export function ArtistYearResults({ wins }: { wins: HistoryWin[] }) {
   const shows = buildShowBreakdown(wins);
-  const counts = new Map<number, Win["song"]>();
+  const counts = new Map<number, HistoryWin["song"] & { total_wins: number }>();
   for (const win of wins) {
     const song = counts.get(win.song.id);
     if (song) song.total_wins += 1;

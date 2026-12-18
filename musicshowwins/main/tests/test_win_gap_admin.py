@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 from django.contrib.auth.models import Permission
 from django.urls import reverse
-from rest_framework.test import APIClient
+from restapi.tests.client import CatalogueClient
 
 from main.models import ArchiveRefresh, Artist, EpisodeStatus, MusicShow, Song
 from main.results.reconcile import reconcile
@@ -38,7 +38,7 @@ def review(client, gap, action, **values):
 
 
 def public_results(count):
-    client = APIClient()
+    client = CatalogueClient()
     history = client.get(
         "/api/v1/wins",
         {

@@ -18,7 +18,9 @@ def test_rbb_exact_alias_cutoff_and_production_http(settings):
     cutoff = date(2026, 10, 18)
     boundary = Win.objects.create(show=show, song=song, date=cutoff)
     Win.objects.create(show=show, song=song, date=cutoff + timedelta(days=1))
-    client = APIClient(HTTP_HOST="kpopwins-api")
+    client = APIClient(
+        HTTP_HOST="kpopwins-api", HTTP_X_KPOPWINS_INTERNAL_KEY="test-internal"
+    )
     assert client.get("/api/v1/wins").status_code == 301
     for value in (" alpha ARTIST ", " ALTERNATE ", str(artist.pk)):
         response = client.get(
@@ -64,7 +66,7 @@ def test_rbb_page_size_is_fixed_and_ties_are_stable():
             for n in range(101)
         ]
     )
-    response = APIClient().get(
+    response = APIClient(HTTP_X_KPOPWINS_INTERNAL_KEY="test-internal").get(
         "/api/v1/wins", {"ordering": "-date", "page": 1, "page_size": 5}
     )
     assert response.data["count"] == 101

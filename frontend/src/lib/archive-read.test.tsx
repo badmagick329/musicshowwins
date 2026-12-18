@@ -24,9 +24,8 @@ import { generateMetadata as artistMetadata } from "@/app/artists/[slug]/page";
 import { generateMetadata as songMetadata } from "@/app/songs/[id]/page";
 import { GET } from "@/app/backend-api/[...path]/route";
 import { proxy } from "@/proxy";
-import { getArtists, warmCanonicalArchivePages } from "@/lib/api-server";
+import { getArtists, serverTransport, warmCanonicalArchivePages } from "@/lib/api-server";
 import { canonicalArchiveUrl, readArchive, warmArchive } from "./archive-read";
-import { resetProxyRateLimit } from "./proxy-rate-limit";
 
 beforeEach(() => {
   cache.clear();
@@ -36,7 +35,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-  resetProxyRateLimit();
 });
 
 function publicBackend(allowance: number) {
@@ -88,8 +86,8 @@ describe("public archive data boundary", () => {
     const privateFills = fetchMock.mock.calls.length;
     expect(privateFills).toBeGreaterThan(0);
     await ArtistsPage({ searchParams: Promise.resolve({}) });
-    const browser = await GET(new NextRequest("https://kpopwins.info/backend-api/artists?page=01&ordering=-total_wins,name&ignored=cache-buster"), {
-      params: Promise.resolve({ path: ["artists"] }),
+    const browser = await GET(new NextRequest("https://kpopwins.info/backend-api/wins?page=01&ignored=cache-buster"), {
+      params: Promise.resolve({ path: ["wins"] }),
     });
     expect(browser.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(privateFills);
@@ -99,6 +97,42 @@ describe("public archive data boundary", () => {
     const backend = publicBackend(1);
     await getArtists("new-public-search");
     expect(backend.expensiveReads()).toBe(1);
+  });
+
+  it("shares cached upstream pages between hydration and JSON without crossing the public page boundary", async () => {
+    const fetchMock = vi.fn(async (target: string) => {
+      const start = new URL(target).searchParams.get("page") === "2" ? 100 : 0;
+      return Response.json({
+        count: 103, previous: null, next: "https://backend:8000/api/v1/wins?page=2",
+        results: Array.from({ length: start ? 3 : 100 }, (_, i) => ({
+          id: start + i, show: {}, song: { artist: {} }, references: [], milestones: {}, moment: { body: "hidden" },
+        })),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const params = { search: "two words", page: 5, ordering: "-date" };
+    const hydrated = await serverTransport.requestPage<{ id: number }>("/wins", params);
+    expect(hydrated.results.map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 80));
+    expect(JSON.stringify(hydrated)).not.toMatch(/backend:8000|hidden/);
+    const request = (query: string) => GET(new NextRequest("https://kpopwins.info/backend-api/wins?" + query), { params: Promise.resolve({ path: ["wins"] }) });
+    expect(await (await request("search=two+words&page=5")).json()).toEqual(hydrated);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const last = await request(hydrated.next!.split("?")[1]);
+    expect(await last.json()).toMatchObject({ next: null, results: [{ id: 100 }, { id: 101 }, { id: 102 }] });
+    expect(fetchMock.mock.calls[1][0]).toBe("http://backend:8000/api/v1/wins?search=two+words&ordering=-date&page=2");
+    const missing = await request("search=two+words&page=7");
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toContain("no-store");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["/songs", "/leaderboards/artists", "/leaderboards/songs"])("keeps private pagination URLs out of hydrated %s", async (path) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      count: 201, results: [], next: "https://backend:8000/page3", previous: "https://backend:8000/page1",
+    })));
+    const page = await serverTransport.requestPage(path, { page: 2 });
+    expect(page.next).toMatch(new RegExp("^/backend-api" + path + ".*page=3"));
+    expect(page.previous).toMatch(new RegExp("^/backend-api" + path + ".*page=1"));
   });
 
   it("does not cache rejected backend work, allowing recovery after the budget resets", async () => {

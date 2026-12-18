@@ -15,11 +15,10 @@ afterEach(() => {
 describe("SEO and agent discovery routes", () => {
   it("allows public crawling while excluding internal endpoints", () => {
     expect(robots()).toEqual({
-      rules: {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/backend-api/", "/health", "/ingest/"],
-      },
+      rules: [
+        { userAgent: ["GPTBot", "ClaudeBot", "CCBot", "Google-Extended"], disallow: "/" },
+        { userAgent: "*", allow: "/", disallow: ["/backend-api/", "/health", "/ingest/"] },
+      ],
       sitemap: "https://kpopwins.info/sitemap.xml",
       host: "https://kpopwins.info",
     });

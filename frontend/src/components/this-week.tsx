@@ -1,3 +1,4 @@
+import { videoProps } from "@/lib/public-win";
 import Link from "next/link";
 import type { ArchiveWeek, Show } from "@/lib/api-shared";
 import { FactLabel, WinNotice } from "@/components/data-display";
@@ -44,7 +45,7 @@ export function ThisWeek({ week, shows, today }: { week: ArchiveWeek; shows: Sho
                   <p className="leading-snug"><Link prefetch={false} href={`/songs/${win.song.id}`} className="compact-link-target font-heading text-lg font-bold">{win.song.title}</Link><span aria-hidden="true" className="text-muted-foreground"> · </span><Link prefetch={false} href={artistPath(win.song.artist)} className="compact-link-target text-sm">{win.song.artist.name}</Link></p>
                   {(facts.count || facts.tag) && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">{facts.count && <span>{facts.count}</span>}{facts.tag && <FactLabel>{facts.tag}</FactLabel>}</p>}
                   <WinNotice win={win} />
-                  <MobileWinVideoDisclosure win={win} overlay className="mt-2.5 items-start" />
+                  <MobileWinVideoDisclosure win={videoProps(win)} overlay className="mt-2.5 items-start" />
                 </div>
               );
             }) : (

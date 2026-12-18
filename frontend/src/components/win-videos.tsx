@@ -2,17 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Play, Search } from "lucide-react";
-import type { Win, WinReference } from "@/lib/api-shared";
+import type { VideoProps } from "@/lib/public-win";
+type VideoReference = VideoProps["references"][number];
 import { cn, formatDate } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 
-export function winVideoReferences(win: Win) {
+export function winVideoReferences(win: VideoProps) {
   return win.references.filter((reference) => reference.reference_type === "video");
 }
 
 type VideoSource = "official" | "artist" | "fan";
 
-function videoSource(video: WinReference): VideoSource {
+function videoSource(video: VideoReference): VideoSource {
   return video.is_official ? "official" : video.artist_channel ? "artist" : "fan";
 }
 
@@ -33,7 +34,7 @@ function placementAtClick(placement: VideoPlacement) {
 }
 
 // Measures whether visitors use video links at all, and whether fan uploads earn their removal risk.
-function trackVideoOpened(win: Win, video: WinReference, placement: VideoPlacement) {
+function trackVideoOpened(win: VideoProps, video: VideoReference, placement: VideoPlacement) {
   trackEvent("Win video opened", {
     show: win.show.slug,
     year: win.date.slice(0, 4),
@@ -42,11 +43,11 @@ function trackVideoOpened(win: Win, video: WinReference, placement: VideoPlaceme
   });
 }
 
-function trackSearch(win: Win, placement: VideoPlacement) {
+function trackSearch(win: VideoProps, placement: VideoPlacement) {
   trackEvent("YouTube search clicked", { show: win.show.slug, year: win.date.slice(0, 4), placement: placementAtClick(placement) });
 }
 
-function winContext(win: Win) {
+function winContext(win: VideoProps) {
   return `${win.song.title} by ${win.song.artist.name}, ${formatDate(win.date)}, ${win.show.name}`;
 }
 
@@ -56,7 +57,7 @@ const externalActionClass = "bg-action-pink text-primary-foreground hover:bg-acc
 const toggleActionClass = "border-action-pink bg-card text-action-pink hover:bg-accent";
 const mobileActionClass = "min-h-10 w-52 max-w-full px-3 text-sm shadow-[2px_2px_0_var(--foreground)]";
 
-function YouTubeSearchLink({ win, placement, className }: { win: Win; placement: VideoPlacement; className?: string }) {
+function YouTubeSearchLink({ win, placement, className }: { win: VideoProps; placement: VideoPlacement; className?: string }) {
   const date = win.date.slice(2).replaceAll("-", "");
   const query = `${win.song.artist.name} ${win.song.title} ${date}`;
   const href = `https://www.youtube.com/results?${new URLSearchParams({ search_query: query })}`;
@@ -76,12 +77,12 @@ function AbsentFromBroadcast({ className }: { className?: string }) {
   return <span className={cn("inline-flex min-h-11 items-center text-xs text-muted-foreground", className)}>Absent from broadcast</span>;
 }
 
-function NoVideo({ win, placement, className }: { win: Win; placement: VideoPlacement; className?: string }) {
+function NoVideo({ win, placement, className }: { win: VideoProps; placement: VideoPlacement; className?: string }) {
   if (win.online_only) return <span className={cn("text-muted-foreground", className)}>No video available</span>;
   return win.performed === false ? <AbsentFromBroadcast className={className} /> : <YouTubeSearchLink win={win} placement={placement} className={className} />;
 }
 
-function WinVideoActionLink({ win, video, placement, className }: { win: Win; video: WinReference; placement: VideoPlacement; className: string }) {
+function WinVideoActionLink({ win, video, placement, className }: { win: VideoProps; video: VideoReference; placement: VideoPlacement; className: string }) {
   return (
     <a
       href={video.url}
@@ -98,7 +99,7 @@ function WinVideoActionLink({ win, video, placement, className }: { win: Win; vi
   );
 }
 
-function WinVideoToggleButton({ win, count, open, panelId, onToggle, className }: { win: Win; count: number; open: boolean; panelId: string; onToggle: () => void; className: string }) {
+function WinVideoToggleButton({ win, count, open, panelId, onToggle, className }: { win: VideoProps; count: number; open: boolean; panelId: string; onToggle: () => void; className: string }) {
   return (
     <button
       type="button"
@@ -115,7 +116,7 @@ function WinVideoToggleButton({ win, count, open, panelId, onToggle, className }
   );
 }
 
-function WinVideoLink({ win, video }: { win: Win; video: WinReference }) {
+function WinVideoLink({ win, video }: { win: VideoProps; video: VideoReference }) {
   const title = video.title.trim() || (video.is_official ? "Official video" : "Video");
   const publisher = video.publisher_name.trim() || "YouTube";
   return (
@@ -146,7 +147,7 @@ function WinVideoLink({ win, video }: { win: Win; video: WinReference }) {
   );
 }
 
-function WinVideoPanel({ win, videos, panelId }: { win: Win; videos: WinReference[]; panelId: string }) {
+function WinVideoPanel({ win, videos, panelId }: { win: VideoProps; videos: VideoReference[]; panelId: string }) {
   return (
     <div id={panelId} className="border-l-4 border-brand-pink bg-highlight-yellow p-3">
       <ul aria-label={`Videos for ${winContext(win)}`} className="flex flex-col gap-2">
@@ -159,7 +160,7 @@ function WinVideoPanel({ win, videos, panelId }: { win: Win; videos: WinReferenc
 // One control for both layouts, so a win's markup is rendered once rather than as a hidden
 // desktop copy plus a mobile copy. Inside a grid row the wrapper dissolves on wide screens
 // (`md:contents`): the action sits in its column and the video list spans the whole row.
-export function WinVideoControl({ win, className }: { win: Win; className?: string }) {
+export function WinVideoControl({ win, className }: { win: VideoProps; className?: string }) {
   const [open, setOpen] = useState(false);
   const videos = winVideoReferences(win);
   const panelId = `win-videos-${win.id}`;
@@ -186,7 +187,7 @@ export function WinVideoControl({ win, className }: { win: Win; className?: stri
 
 // `overlay` floats the list over the page instead of pushing content down: in a grid of cards,
 // an inline list stretches every card in the row to the open card's height.
-export function MobileWinVideoDisclosure({ win, overlay = false, className }: { win: Win; overlay?: boolean; className?: string }) {
+export function MobileWinVideoDisclosure({ win, overlay = false, className }: { win: VideoProps; overlay?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const videos = winVideoReferences(win);

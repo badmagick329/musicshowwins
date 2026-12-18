@@ -22,6 +22,8 @@ from main.models import (
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.test import APIClient
 
+from restapi.tests.client import CatalogueClient
+
 
 @pytest.fixture
 def archive(db):
@@ -39,7 +41,7 @@ def archive(db):
 @pytest.mark.django_db
 def test_sitemap_and_detail_offer_only_substantial_pages_for_indexing(archive):
     show, artist_a, artist_b, song_a, song_b = archive
-    client = APIClient()
+    client = CatalogueClient()
 
     # Alpha's two wins make its page indexable; one win each leaves Beta and both
     # songs out of search.
@@ -83,7 +85,7 @@ def test_sitemap_and_detail_offer_only_substantial_pages_for_indexing(archive):
 
 @pytest.mark.django_db
 def test_read_only_collections_and_contracts(archive):
-    client = APIClient()
+    client = CatalogueClient()
 
     shows = client.get("/api/v1/shows")
     artists = client.get("/api/v1/artists")
@@ -151,7 +153,7 @@ def test_read_only_collections_and_contracts(archive):
 
 @pytest.mark.django_db
 def test_filters_ordering_and_invalid_parameters(archive):
-    client = APIClient()
+    client = CatalogueClient()
     assert client.get("/api/v1/wins?year=2025").data["count"] == 2
     assert client.get("/api/v1/wins?artist=Alpha").data["count"] == 2
     assert client.get("/api/v1/songs?search=Second").data["count"] == 1
@@ -184,7 +186,7 @@ def test_filters_ordering_and_invalid_parameters(archive):
     ],
 )
 def test_malformed_query_parameters_are_client_errors(archive, path, params, field):
-    response = APIClient().get(f"/api/v1/{path}", params)
+    response = CatalogueClient().get(f"/api/v1/{path}", params)
 
     assert response.status_code == 400
     assert field in response.data
@@ -196,7 +198,7 @@ def test_aliases_do_not_duplicate_wins(archive, params):
     for alias in ("Alpha One", "Alpha Two"):
         ArtistAlias.objects.create(artist=archive[1], alias=alias)
 
-    response = APIClient().get("/api/v1/wins", params)
+    response = CatalogueClient().get("/api/v1/wins", params)
 
     assert response.status_code == 200
     assert response.data["count"] == 2
@@ -206,7 +208,7 @@ def test_aliases_do_not_duplicate_wins(archive, params):
 @pytest.mark.django_db
 def test_alias_search_filters_catalogue_totals(archive):
     ArtistAlias.objects.create(artist=archive[1], alias="Alternate")
-    client = APIClient()
+    client = CatalogueClient()
 
     for collection in ("artists", "songs"):
         response = client.get(
@@ -220,7 +222,7 @@ def test_alias_search_filters_catalogue_totals(archive):
 @pytest.mark.django_db
 @pytest.mark.parametrize("field", ["artist", "song", "show"])
 def test_non_decimal_numeric_names_are_searchable(archive, field):
-    response = APIClient().get("/api/v1/wins", {field: "²"})
+    response = CatalogueClient().get("/api/v1/wins", {field: "²"})
 
     assert response.status_code == 200
     assert response.data["count"] == 0
@@ -233,7 +235,7 @@ def test_ordering_breaks_ties_by_id_for_pagination(archive, monkeypatch):
     first = Win.objects.get(date=date(2025, 1, 2))
     second = Win.objects.create(show=second_show, song=archive[3], date=first.date)
 
-    client = APIClient()
+    client = CatalogueClient()
     results = [
         client.get("/api/v1/wins", {"ordering": "-date", "page": page}).data
         for page in (1, 2)
@@ -245,7 +247,7 @@ def test_ordering_breaks_ties_by_id_for_pagination(archive, monkeypatch):
 
 @pytest.mark.django_db
 def test_artist_ordering_and_win_annotations(archive, django_assert_num_queries):
-    client = APIClient()
+    client = CatalogueClient()
     extra_song = Song.objects.create(artist=archive[1], title="Another")
     Win.objects.create(show=archive[0], song=extra_song, date=date(2025, 2, 1))
     no_wins = Artist.objects.create(name="Aardvark")
@@ -286,7 +288,7 @@ def test_artist_ordering_and_win_annotations(archive, django_assert_num_queries)
 
 @pytest.mark.django_db
 def test_song_annotations_ordering_and_query_count(archive, django_assert_num_queries):
-    client = APIClient()
+    client = CatalogueClient()
     second_show = MusicShow.objects.create(slug="the-show", name="The Show")
     third_artist = Artist.objects.create(name="Aardvark")
     third_song = Song.objects.create(artist=third_artist, title="Alpha")
@@ -327,7 +329,7 @@ def test_show_annotations_do_not_grow_queries_per_show(
     for index in range(5):
         MusicShow.objects.create(slug=f"show-{index}", name=f"Show {index}")
 
-    client = APIClient()
+    client = CatalogueClient()
     with django_assert_num_queries(2):
         response = client.get("/api/v1/shows")
 
@@ -344,7 +346,7 @@ def test_show_annotations_do_not_grow_queries_per_show(
 
 @pytest.mark.django_db
 def test_leaderboards_are_dense_ranked_and_year_filtered(archive):
-    client = APIClient()
+    client = CatalogueClient()
     artist_c = Artist.objects.create(name="Gamma")
     song_c = Song.objects.create(artist=artist_c, title="Third")
     Win.objects.create(show=archive[0], song=song_c, date=date(2025, 2, 1))
@@ -372,7 +374,7 @@ def test_rankings_date_bounds_ties_pagination_and_exact_drill_down(
         issue_type=ImportIssue.IssueType.LEGACY_UNDATED,
         candidate={"artist": alpha.name, "song": first.title, "wins": 99},
     )
-    client = APIClient()
+    client = CatalogueClient()
 
     params = {"date_from": "2025-01-01", "date_to": "2025-01-02"}
     songs = client.get("/api/v1/leaderboards/songs", params).data["results"]
@@ -432,7 +434,7 @@ def test_rankings_date_bounds_ties_pagination_and_exact_drill_down(
     ],
 )
 def test_rankings_reject_invalid_periods(archive, params, field):
-    response = APIClient().get("/api/v1/leaderboards/songs", params)
+    response = CatalogueClient().get("/api/v1/leaderboards/songs", params)
     assert response.status_code == 400
     assert field in response.data
     cache.clear()
@@ -446,7 +448,7 @@ def test_page_number_pagination(archive):
             song=archive[3],
             date=date(2020, 1, 3) + timedelta(days=offset),
         )
-    client = APIClient()
+    client = CatalogueClient()
     response = client.get("/api/v1/wins")
     assert response.status_code == 200
     assert len(response.data["results"]) == settings.PAGE_SIZE
@@ -463,7 +465,7 @@ def test_win_milestones_count_the_whole_catalogue_despite_filters(archive):
     tied = Win.objects.create(show=other_show, song=song_a, date=date(2025, 1, 1))
     Win.objects.create(show=other_show, song=other_song, date=date(2025, 3, 1))
 
-    client = APIClient()
+    client = CatalogueClient()
     filtered = client.get("/api/v1/wins", {"show": "inkigayo", "ordering": "date"})
     assert [row["milestones"] for row in filtered.data["results"]] == [
         {"song_win": 3, "song_show_win": 1, "artist_win": 3},
@@ -493,7 +495,7 @@ def test_wins_serialization_has_no_per_row_song_count_queries(
             date=date(2023, 1, 1) + timedelta(days=offset),
         )
 
-    client = APIClient()
+    client = CatalogueClient()
     for win in Win.objects.all():
         WinReference.objects.create(
             win=win,
@@ -541,7 +543,7 @@ def test_win_api_exposes_only_prefetched_active_references(archive):
         status=WinReference.Status.UNAVAILABLE,
     )
 
-    results = APIClient().get("/api/v1/wins?ordering=date").data["results"]
+    results = CatalogueClient().get("/api/v1/wins?ordering=date").data["results"]
 
     assert results[0]["references"] == []
     assert [item["id"] for item in results[1]["references"]] == [one_reference.pk]
@@ -577,14 +579,14 @@ def test_win_api_marks_uploads_from_artist_channels(archive):
         publisher_external_id="UCOmHUn--16B90oW2L6FRR3A",
     )
 
-    results = APIClient().get("/api/v1/wins?ordering=date").data["results"]
+    results = CatalogueClient().get("/api/v1/wins?ordering=date").data["results"]
 
     assert results[0]["references"][0]["artist_channel"] is True
 
 
 @pytest.mark.django_db
 def test_detail_and_documentation_routes(archive):
-    client = APIClient()
+    client = CatalogueClient()
     artist = archive[1]
     song = archive[3]
     assert client.get(f"/api/v1/artists/{artist.pk}").status_code == 200
@@ -697,12 +699,13 @@ def test_correction_honeypot_returns_success_without_delivery(settings):
 
 
 @pytest.mark.django_db
-def test_correction_has_dedicated_anonymous_throttle(settings):
+@pytest.mark.parametrize("client_type", [APIClient, CatalogueClient])
+def test_correction_has_dedicated_anonymous_throttle(settings, client_type):
     cache.clear()
     settings.DISCORD_CORRECTIONS_WEBHOOK_URL = "https://discord.example/webhook"
     response_mock = Mock()
     response_mock.raise_for_status.return_value = None
-    client = APIClient()
+    client = client_type()
     with patch("restapi.views.requests.post", return_value=response_mock):
         for _ in range(5):
             assert (
@@ -726,94 +729,8 @@ def test_correction_has_dedicated_anonymous_throttle(settings):
 
 
 @pytest.mark.django_db
-def test_anonymous_throttle_is_enforced(archive):
-    cache.clear()
-    assert settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["anon"] == "60/min"
-    client = APIClient()
-    for _ in range(60):
-        assert (
-            client.get("/api/v1/shows", REMOTE_ADDR="203.0.113.42").status_code == 200
-        )
-    assert client.get("/api/v1/shows", REMOTE_ADDR="203.0.113.42").status_code == 429
-
-
-@pytest.mark.django_db
-def test_anonymous_throttle_distinguishes_clients_behind_frontend(archive, settings):
-    cache.clear()
-    settings.REST_FRAMEWORK["NUM_PROXIES"] = 1
-    client = APIClient()
-    shared_proxy = "172.20.0.5"
-    for _ in range(60):
-        assert (
-            client.get(
-                "/api/v1/shows",
-                REMOTE_ADDR=shared_proxy,
-                HTTP_X_FORWARDED_FOR="203.0.113.42",
-            ).status_code
-            == 200
-        )
-    assert (
-        client.get(
-            "/api/v1/shows",
-            REMOTE_ADDR=shared_proxy,
-            HTTP_X_FORWARDED_FOR="203.0.113.42",
-        ).status_code
-        == 429
-    )
-    assert (
-        client.get(
-            "/api/v1/shows",
-            REMOTE_ADDR=shared_proxy,
-            HTTP_X_FORWARDED_FOR="203.0.113.43",
-        ).status_code
-        == 200
-    )
-
-
-@pytest.mark.django_db
-def test_trusted_internal_gets_bypass_anonymous_throttle(archive, settings):
-    cache.clear()
-    settings.INTERNAL_API_SECRET = "internal-secret"
-    client = APIClient()
-    for _ in range(61):
-        assert (
-            client.get(
-                "/api/v1/shows",
-                HTTP_X_KPOPWINS_INTERNAL_KEY="internal-secret",
-            ).status_code
-            == 200
-        )
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("supplied", ["wrong-secret", "s\u00e9cret"])
-def test_incorrect_internal_secret_does_not_bypass_throttle(
-    archive, settings, supplied
-):
-    cache.clear()
-    settings.INTERNAL_API_SECRET = "internal-secret"
-    client = APIClient()
-    for _ in range(60):
-        assert (
-            client.get(
-                "/api/v1/shows",
-                REMOTE_ADDR="203.0.113.50",
-                HTTP_X_KPOPWINS_INTERNAL_KEY=supplied,
-            ).status_code
-            == 200
-        )
-    assert (
-        client.get(
-            "/api/v1/shows",
-            REMOTE_ADDR="203.0.113.50",
-            HTTP_X_KPOPWINS_INTERNAL_KEY=supplied,
-        ).status_code
-        == 429
-    )
-
-
-@pytest.mark.django_db
-def test_temporary_ui_pages(archive):
+def test_temporary_ui_pages(archive, settings):
+    settings.DEBUG = True
     client = APIClient()
     leaderboard = client.get("/")
     artists = client.get("/artists?search=Alpha")
@@ -831,7 +748,8 @@ def test_temporary_ui_pages(archive):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("path", ["/", "/wins"])
-def test_temporary_ui_ignores_years_outside_the_calendar(archive, path):
+def test_temporary_ui_ignores_years_outside_the_calendar(archive, path, settings):
+    settings.DEBUG = True
     assert APIClient().get(path, {"year": "10000"}).status_code == 200
 
 
@@ -853,7 +771,7 @@ def test_general_feedback_needs_only_a_message(settings):
 
 @pytest.mark.django_db
 def test_artist_detail_resolves_slug_and_legacy_id(archive):
-    client = APIClient()
+    client = CatalogueClient()
     by_slug = client.get("/api/v1/artists/alpha")
     by_id = client.get(f"/api/v1/artists/{archive[1].pk}")
     assert by_slug.status_code == by_id.status_code == 200
@@ -865,10 +783,10 @@ def test_artist_detail_resolves_slug_and_legacy_id(archive):
 @pytest.mark.django_db
 def test_artist_detail_resolves_retired_slug_to_merged_artist(archive):
     RetiredArtistSlug.objects.create(slug="alpha-2", artist=archive[1])
-    response = APIClient().get("/api/v1/artists/alpha-2")
+    response = CatalogueClient().get("/api/v1/artists/alpha-2")
     assert response.status_code == 200
     assert response.data["slug"] == "alpha"
-    assert response.data == APIClient().get("/api/v1/artists/alpha").data
+    assert response.data == CatalogueClient().get("/api/v1/artists/alpha").data
 
 
 @pytest.mark.django_db
@@ -877,7 +795,7 @@ def test_episode_statuses_are_listed_for_a_bounded_date_range():
     show = MusicShow.objects.create(slug="music-core", name="Show! Music Core")
     EpisodeStatus.objects.create(show=show, date=date(2026, 9, 26), status="not_aired")
     EpisodeStatus.objects.create(show=show, date=date(2026, 8, 1), status="special")
-    client = APIClient()
+    client = CatalogueClient()
 
     response = client.get(
         "/api/v1/episodes", {"date_from": "2026-09-21", "date_to": "2026-09-27"}

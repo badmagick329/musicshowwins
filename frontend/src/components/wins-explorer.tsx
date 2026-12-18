@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { EmptyState, LoadingState, ShowBadge, WinFactTag, WinNotice } from "@/components/data-display";
 import { cn, formatDate } from "@/lib/utils";
 import { browserTransport } from "@/lib/api-browser";
-import type { Show, Win } from "@/lib/api-shared";
+import type { ListWin } from "@/lib/public-win";
 import {
   archiveYears,
   winsUrl,
@@ -17,7 +17,7 @@ import {
 } from "@/lib/wins-filters";
 import { clearWinsNavigation, winsFilterErrorFromSearchParams, winsFiltersFromSearchParams, writeWinsHistory } from "@/lib/wins-navigation";
 import { selectedArtistQueryOptions, selectedSongQueryOptions, showsQueryOptions, winsQueryOptions } from "@/lib/wins-queries";
-import { archivePageCount } from "@/lib/pagination";
+import { archivePageCount, winsPageSize } from "@/lib/pagination";
 import { usePaginationScroll } from "@/lib/use-pagination-scroll";
 import { WinVideoControl } from "@/components/win-videos";
 import { ArchivePageLink } from "@/components/archive-page-link";
@@ -61,7 +61,7 @@ const winsColumns = "md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_11rem_13rem]
 
 // Each win is rendered once: a card on phones, a table-like row from `md` up (same pattern as
 // `ArtistWinHistory`), so the results are not duplicated in a hidden desktop or mobile copy.
-function WinsRows({ wins }: { wins: Win[] }) {
+function WinsRows({ wins }: { wins: ListWin[] }) {
   return (
     <div className="border border-border bg-card">
       <div aria-hidden="true" className={cn("hidden border-b-2 bg-muted/50 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground md:grid", winsColumns)}>
@@ -115,7 +115,7 @@ export function WinsExplorer() {
     if (navigation) window.history.pushState(null, "", navigation.url);
   }, [cancelPaginationScroll]);
   const activeFilters = hasActiveWinsFilters(filters);
-  const showOptions: Show[] = shows.data?.results ?? [];
+  const showOptions = shows.data?.results ?? [];
   const data = wins.data;
 
   return (
@@ -166,14 +166,14 @@ export function WinsExplorer() {
       <section className="mt-8" aria-labelledby="wins-results-title">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b-2 pb-3">
           <div><h2 id="wins-results-title" className="scroll-mt-24 font-heading text-2xl font-bold">Results</h2>{wins.isFetching && data && <p role="status" className="mt-1 text-xs text-muted-foreground">Updating results…</p>}</div>
-          {data && <ArchiveResultsSummary totalCount={data.count} page={filters.page} resultCount={data.results.length} singular="win" plural="wins" />}
+          {data && <ArchiveResultsSummary pageSize={winsPageSize} totalCount={data.count} page={filters.page} resultCount={data.results.length} singular="win" plural="wins" />}
         </div>
         {filterError ? null : wins.isLoading && !data ? <LoadingState label="Loading wins…" /> : wins.isError ? (
           <div role="alert" className="border border-destructive bg-danger-surface p-4"><p className="font-semibold">Wins couldn&apos;t load. Your filters are unchanged.</p><button type="button" onClick={() => wins.refetch()} className="mt-3 min-h-10 border-2 bg-card px-3 text-sm font-bold">Try again</button></div>
         ) : data?.results.length ? <WinsRows wins={data.results} /> : <EmptyState message="No wins match these filters." />}
         {data && !filterError && (data.previous || data.next) && <nav aria-label="Wins pages" className="mt-6 flex items-center justify-between gap-4">
           {data.previous ? <ArchivePageLink href={winsUrl({ ...filters, page: filters.page - 1 })} onNavigate={() => paginate(filters.page - 1)}>Previous</ArchivePageLink> : <span />}
-          <span className="text-sm font-semibold tabular-nums">Page {filters.page} of {archivePageCount(data.count)}</span>
+          <span className="text-sm font-semibold tabular-nums">Page {filters.page} of {archivePageCount(data.count, winsPageSize)}</span>
           {data.next ? <ArchivePageLink href={winsUrl({ ...filters, page: filters.page + 1 })} onNavigate={() => paginate(filters.page + 1)}>Next</ArchivePageLink> : <span />}
         </nav>}
       </section>

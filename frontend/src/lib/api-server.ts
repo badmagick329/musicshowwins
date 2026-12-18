@@ -1,4 +1,5 @@
 import "server-only";
+import { readPublicView } from "./public-archive";
 import { readArchive, warmArchive } from "@/lib/archive-read";
 export { internalRequestHeaders, publicArchiveCacheTag, publicArchiveRevalidateSeconds } from "@/lib/archive-read";
 import { artistOrderings, type ArtistSort } from "@/lib/artist-list";
@@ -35,7 +36,14 @@ export async function serverRequestPage<T>(path: string, params?: ApiParams, sig
   return parseApiPage<T>((await readArchive(buildServerApiUrl(path, params), signal)).data);
 }
 
-export const serverTransport: ApiTransport = { requestPage: serverRequestPage, requestDetail: serverRequestJson };
+export const serverTransport: ApiTransport = {
+  async requestPage<T>(path: string, params?: ApiParams, signal?: AbortSignal) {
+    return parseApiPage<T>((await readPublicView(path, buildServerApiUrl(path, params), signal)).data);
+  },
+  async requestDetail<T>(path: string, signal?: AbortSignal) {
+    return (await readPublicView(path, buildServerApiUrl(path), signal)).data as T;
+  },
+};
 
 async function serverRequestJson<T>(path: string, signal?: AbortSignal) {
   return (await readArchive(buildServerApiUrl(path), signal)).data as T;

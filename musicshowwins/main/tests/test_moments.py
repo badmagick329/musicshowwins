@@ -170,17 +170,17 @@ def test_public_api_hides_drafts_and_unsupported_published_moments(moment_docume
     win, document = moment_document
     document["moments"][0]["status"] = "draft"
     import_moments(document)
-    from rest_framework.test import APIClient
+    from restapi.tests.client import CatalogueClient
 
-    assert APIClient().get("/api/v1/wins").data["results"][0]["moment"] is None
+    assert CatalogueClient().get("/api/v1/wins").data["results"][0]["moment"] is None
     document["moments"][0]["status"] = "published"
     import_moments(document, update_existing=True)
     assert (
-        APIClient().get("/api/v1/wins").data["results"][0]["moment"]["heading"]
+        CatalogueClient().get("/api/v1/wins").data["results"][0]["moment"]["heading"]
         == "BTS's first win"
     )
     WinReference.objects.update(status="unavailable")
-    assert APIClient().get("/api/v1/wins").data["results"][0]["moment"] is None
+    assert CatalogueClient().get("/api/v1/wins").data["results"][0]["moment"] is None
 
 
 @pytest.mark.django_db

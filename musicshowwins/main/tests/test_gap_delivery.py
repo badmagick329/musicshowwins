@@ -142,10 +142,12 @@ def test_conflict_drift_correction_and_reopening(tracker):
         "failed",
         "https://www.mbcplus.com/First?seq=4",
         "collect_results",
+        "python .ignore/deployment/catalogue.py gap music-core 2026-12-12",
         "/admin/main/wingap/",
     ):
         assert expected in ticket["description"]
     assert "hidden" not in ticket["description"]
+    assert "api.kpopwins.info/api/" not in ticket["description"]
     ticket["description"] += "\nKeep this note"
     ticket["summary"] += " (investigating)"
     ticket["resolved"] = 42

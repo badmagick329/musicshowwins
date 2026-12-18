@@ -1,13 +1,14 @@
 "use client";
 
+import type { HistoryWin } from "@/lib/public-win";
 import { useEffect, useRef, useState } from "react";
-import type { Artist, Win } from "@/lib/api-shared";
+import type { Artist } from "@/lib/api-shared";
 import { artistYears, datedArtistWins, parseArtistYear } from "@/lib/artist-years";
 import { ArtistYearResults } from "@/components/artist-year-results";
 import { trackEvent } from "@/lib/analytics";
 const control = "min-h-11 border bg-card px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
-export function ArtistWinsByYear({ artist, wins, initialYear }: { artist: Artist; wins: Win[]; initialYear: string | null }) {
+export function ArtistWinsByYear({ artist, wins, initialYear }: { artist: Pick<Artist, "id" | "name">; wins: HistoryWin[]; initialYear: string | null }) {
   const [year, setYear] = useState(initialYear);
   const chartRef = useRef<HTMLDivElement>(null);
   const selectedBarRef = useRef<HTMLButtonElement>(null);

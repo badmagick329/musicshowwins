@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getServerApiBaseUrl } from "@/lib/api-server";
-import { ArchiveRequestError, readArchive } from "@/lib/archive-read";
+import { ArchiveRequestError } from "@/lib/archive-read";
 import { ApiRequestError } from "@/lib/api-shared";
-import { checkProxyRateLimit } from "@/lib/proxy-rate-limit";
+import { readPublicView } from "@/lib/public-archive";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 // Covers all 2,300 permitted characters even as twelve-byte surrogate escapes.
@@ -64,29 +64,25 @@ function sanitizedText(value: string) {
   return result;
 }
 
+function failure(status: number, detail: string, retryAfter?: string | null) {
+  const headers = new Headers({ "Cache-Control": "private, no-store" });
+  if (retryAfter) headers.set("Retry-After", retryAfter);
+  return Response.json({ detail }, { status, headers });
+}
+
 async function proxy(request: NextRequest, context: RouteContext) {
   try {
     const { path } = await context.params;
-    if (request.method === "POST" && (path.length !== 1 || path[0] !== "corrections")) {
-      return Response.json({ detail: "Not found." }, { status: 404 });
+    if (request.method !== "GET" && (request.method !== "POST" || (path.length !== 1 || path[0] !== "corrections"))) {
+      return failure(404, "Not found.");
     }
     const target = upstreamUrl(request, path);
-    if (!target) return Response.json({ detail: "Not found." }, { status: 404 });
+    if (!target) return failure(404, "Not found.");
     if (request.method === "GET") {
-      const forwardedFor = request.headers.get("x-forwarded-for");
-      const realIp = request.headers.get("x-real-ip");
-      const clientIp = forwardedFor?.split(",").at(-1)?.trim() || realIp?.trim() || "shared";
-      const limit = checkProxyRateLimit(clientIp);
-      if (!limit.allowed) {
-        return Response.json({ detail: "Too many requests." }, {
-          status: 429,
-          headers: { "Retry-After": String(limit.retryAfter) },
-        });
-      }
-      const upstream = await readArchive(target.toString(), request.signal);
+      const upstream = await readPublicView(`/${path.map(encodeURIComponent).join("/")}`, target.href, request.signal);
       return new Response(sanitizedText(JSON.stringify(upstream.data)), {
         status: upstream.status,
-        headers: { "Content-Type": upstream.contentType || "application/json" },
+        headers: { "Content-Type": upstream.contentType || "application/json", "Cache-Control": "private, no-store" },
       });
     }
     const headers = new Headers({ "X-Forwarded-Proto": "https" });
@@ -100,12 +96,14 @@ async function proxy(request: NextRequest, context: RouteContext) {
     const upstream = await fetch(target, {
       method: request.method,
       headers,
-      body: request.method === "POST" ? await correctionBody(request) : undefined,
+      body: await correctionBody(request),
       credentials: "omit",
       cache: "no-store",
       redirect: "manual",
     });
-    const responseHeaders = new Headers();
+    const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
+    const retryAfter = upstream.headers.get("retry-after");
+    if (retryAfter) responseHeaders.set("Retry-After", retryAfter);
     const upstreamContentType = upstream.headers.get("content-type");
     if (upstreamContentType) responseHeaders.set("Content-Type", upstreamContentType);
     const isText = upstreamContentType?.includes("json") || upstreamContentType?.startsWith("text/");
@@ -120,14 +118,13 @@ async function proxy(request: NextRequest, context: RouteContext) {
     });
   } catch (error) {
     if (error instanceof ApiRequestError) {
-      const headers = new Headers();
-      if (error instanceof ArchiveRequestError && error.retryAfter) headers.set("Retry-After", error.retryAfter);
-      return Response.json({ detail: error.status === 429 ? "Too many requests." : "Backend request failed." }, { status: error.status, headers });
+      const detail = error.status === 429 ? "Too many requests." : error.status === 404 ? "Not found." : "Backend request failed.";
+      return failure(error.status, detail, error instanceof ArchiveRequestError ? error.retryAfter : null);
     }
     if (error instanceof BodyTooLarge) {
-      return Response.json({ detail: "Request body too large." }, { status: 413 });
+      return failure(413, "Request body too large.");
     }
-    return Response.json({ detail: "Backend service unavailable." }, { status: 502 });
+    return failure(502, "Backend service unavailable.");
   }
 }
 

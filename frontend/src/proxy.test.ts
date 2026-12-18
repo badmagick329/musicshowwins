@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-import { config, proxy } from "./proxy";
+import { proxy } from "./proxy";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -22,7 +22,10 @@ describe("legacy artist URL proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("only matches numeric artist paths", () => {
-    expect(config.matcher).toBe("/artists/:id([0-9]+)");
+  it("passes slug paths through without a backend lookup", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const result = await proxy(new NextRequest("https://kpopwins.info/artists/twice"));
+    expect(result.headers.get("x-middleware-next")).toBe("1");
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import type { ListWin } from "@/lib/public-win";
 import type {
   ArtistLeaderboardRow,
   Show,
@@ -38,7 +39,7 @@ export function ShowBadge({ slug, name, className }: { slug: string; name?: stri
   );
 }
 
-export function WinNotice({ win }: { win: Win }) {
+export function WinNotice({ win }: { win: Pick<Win, "review_status" | "online_only"> }) {
   const underReview = win.review_status === "under_review";
   if (!win.online_only && !underReview) return null;
   return (
@@ -76,7 +77,7 @@ export function ShowWinsStrip({ shows, label }: { shows: { id: number; slug: str
 }
 
 // Shown on only the few notable rows so long histories stay scannable.
-export function WinFactTag({ win }: { win: Win }) {
+export function WinFactTag({ win }: { win: ListWin }) {
   const tag = notableTag(win);
   return tag ? <span className="mt-1 block"><FactLabel>{tag}</FactLabel></span> : null;
 }

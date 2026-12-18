@@ -1,5 +1,6 @@
+import type { HistoryWin } from "@/lib/public-win";
 import Link from "next/link";
-import type { Win } from "@/lib/api-shared";
+
 import { EmptyState, ShowBadge, WinFactTag, WinNotice } from "@/components/data-display";
 import { WinVideoControl } from "@/components/win-videos";
 import { cn, formatDate } from "@/lib/utils";
@@ -7,7 +8,7 @@ import { cn, formatDate } from "@/lib/utils";
 // Each win is rendered once: a card on phones, a table-like row from `md` up. A hidden
 // desktop table plus a mobile copy doubled every row in the HTML search engines read,
 // which made already short pages look thinner and more repetitive.
-export function ArtistWinHistory({ wins, emptyMessage = "No wins with dates are recorded for this artist.", hideSong = false }: { wins: Win[]; emptyMessage?: string; hideSong?: boolean }) {
+export function ArtistWinHistory({ wins, emptyMessage = "No wins with dates are recorded for this artist.", hideSong = false }: { wins: HistoryWin[]; emptyMessage?: string; hideSong?: boolean }) {
   if (!wins.length) return <EmptyState message={emptyMessage} />;
   const columns = hideSong ? "md:grid-cols-[minmax(0,1fr)_11rem_13rem]" : "md:grid-cols-[8rem_minmax(0,1fr)_11rem_13rem]";
   return <div className="border border-border bg-card">

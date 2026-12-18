@@ -188,8 +188,8 @@ def snapshot(gap):
             "record what is missing and leave open.",
             "4. Check cache refresh (retry `python manage.py refresh_public_cache`), "
             "verify one public win or a sourced no-award and no duplicates. "
-            f"`GET https://api.kpopwins.info/api/v1/wins?show={slug}"
-            f"&date_from={day}&date_to={day}`. "
+            "Check wins and episode status from the repository root with "
+            f"`python .ignore/deployment/catalogue.py gap {slug} {day}`. "
             "Run `python manage.py deliver_win_gaps --reconcile`.",
         ]
     )

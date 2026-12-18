@@ -22,7 +22,6 @@ from main.services import (
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import JSONParser
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
@@ -47,8 +46,6 @@ class CorrectionThrottle(AnonRateThrottle):
 
 
 class Sitemap(APIView):
-    permission_classes = [AllowAny]
-
     @extend_schema(
         responses=SitemapSerializer,
         description=(
@@ -152,7 +149,6 @@ class ShowList(generics.ListAPIView):
 
 class CorrectionCreate(APIView):
     parser_classes = [JSONParser]
-    permission_classes = [AllowAny]
     throttle_classes = [CorrectionThrottle]
 
     @extend_schema(

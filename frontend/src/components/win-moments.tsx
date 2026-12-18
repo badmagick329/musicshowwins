@@ -1,15 +1,16 @@
 "use client";
 
+import type { HistoryWin } from "@/lib/public-win";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
-import type { Win } from "@/lib/api-shared";
+
 import { ShowBadge } from "@/components/data-display";
 import { formatDate } from "@/lib/utils";
 
 const DEFAULT_VISIBLE_MOMENTS = 2;
 
-export function WinMoments({ wins }: { wins: Win[] }) {
+export function WinMoments({ wins }: { wins: HistoryWin[] }) {
   const [expanded, setExpanded] = useState(false);
   const moments = wins
     .filter((win) => win.moment)

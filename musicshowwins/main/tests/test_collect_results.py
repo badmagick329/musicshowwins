@@ -8,7 +8,7 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError
-from rest_framework.test import APIClient
+from restapi.tests.client import CatalogueClient
 
 from main.cache_invalidation import CacheInvalidationUnavailable
 from main.models import (
@@ -88,7 +88,7 @@ def replay(*claims, dry=False, **extra):
 
 def public(path="wins"):
     return (
-        APIClient()
+        CatalogueClient()
         .get("/api/v1/" + path, {"date_from": str(SAT), "date_to": str(SAT)})
         .json()["results"]
     )
@@ -281,7 +281,7 @@ def test_launch_history_real_apply_replay_and_ordinals():
             call_command("sync_wikipedia", "--show", show.slug, "--year", "2026")
     assert Win.objects.count() == ResultEvidence.objects.count() == 8
     assert Artist.objects.count() == Song.objects.count() == 4
-    rows = APIClient().get("/api/v1/wins", {"show": show.slug}).json()["results"]
+    rows = CatalogueClient().get("/api/v1/wins", {"show": show.slug}).json()["results"]
     assert ResultEvidence.objects.filter(url=MANIFEST["url"]).count() == 8
     assert all("sources" not in r for r in rows)
     assert [

@@ -75,7 +75,7 @@ export function summarizeArtist(wins: Win[]): ArtistSummary {
   };
 }
 
-export function buildShowBreakdown(wins: Win[]): ShowBreakdown[] {
+export function buildShowBreakdown(wins: { show: Pick<Win["show"], "id" | "name" | "slug"> }[]): ShowBreakdown[] {
   const shows = new Map<number, ShowBreakdown>();
   for (const win of wins) {
     const current = shows.get(win.show.id);

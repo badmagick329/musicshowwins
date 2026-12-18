@@ -37,7 +37,7 @@ vi.mock("@tanstack/react-query", () => ({
     }
     const title = filters.show === "the-show" ? "The Show Winner" : filters.show === "music-bank" ? "Music Bank Winner" : filters.search ? `${filters.search} Winner` : "Archive Winner";
     return {
-      data: { count: 201, next: filters.page < 3 ? "next" : null, previous: filters.page > 1 ? "previous" : null, results: [
+      data: { count: 41, next: filters.page < 3 ? "next" : null, previous: filters.page > 1 ? "previous" : null, results: [
         { id: 1, date: "2025-01-01", show: { id: 1, slug: filters.show || "music-bank", name: filters.show === "the-show" ? "The Show" : "Music Bank", active: true }, song: { id: 7, title, artist: { id: 3, slug: "artist", name: "Artist" }, total_wins: 1 }, references: queryState.videoReferences, milestones: { song_win: 2, song_show_win: 1, artist_win: 2 } },
         { id: 2, date: "2025-01-02", show: { id: 3, slug: "show-champion", name: "Show Champion", active: true }, song: { id: 8, title: "Second Winner", artist: { id: 4, slug: "another-artist", name: "Another Artist" }, total_wins: 1 }, references: [], milestones: { song_win: 2, song_show_win: 1, artist_win: 2 } },
       ] },
@@ -110,6 +110,7 @@ describe("WinsExplorer", () => {
     queryState.isFetching = true;
     queryState.isPlaceholderData = true;
     const view = render(<WinsExplorer />);
+    expect(screen.getByText("1–2 of 41 wins · Page 1 of 3")).toBeTruthy();
     expect(screen.getByText("Page 1 of 3")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Next" }));
     view.rerender(<WinsExplorer />);

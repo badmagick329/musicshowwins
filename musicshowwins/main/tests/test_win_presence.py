@@ -73,6 +73,7 @@ def test_rejects_invalid_entries_without_writing(wins, tmp_path, entry):
 def test_api_exposes_performed(wins, client):
     wins[0].performed = False
     wins[0].save()
+    client.defaults["HTTP_X_KPOPWINS_INTERNAL_KEY"] = "test-internal"
     results = client.get("/api/v1/wins/?show=music-bank").json()["results"]
     assert {item["date"]: item["performed"] for item in results} == {
         "2026-01-16": None,

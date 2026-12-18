@@ -70,6 +70,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "restapi.access.CatalogueAccess",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -120,9 +121,9 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": PAGE_SIZE,
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
-    "DEFAULT_THROTTLE_CLASSES": ["restapi.throttling.InternalAwareAnonRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"anon": "60/min"},
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_THROTTLE_CLASSES": ["restapi.throttling.PublicReadThrottle"],
     "NUM_PROXIES": 1 if not DEBUG else None,
 }
 
@@ -136,7 +137,10 @@ YOUTUBE_API_BASE_URL = os.environ.get(
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Music Show Wins API",
-    "DESCRIPTION": "Read-only K-pop music show wins data.",
+    "DESCRIPTION": (
+        "Catalogue GET requests require the server-side X-KpopWins-Internal-Key "
+        "header. Correction submissions are public."
+    ),
     "VERSION": "1.0.0",
 }
 

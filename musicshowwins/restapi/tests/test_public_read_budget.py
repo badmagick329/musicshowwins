@@ -1,24 +1,19 @@
 from unittest.mock import patch
 
 import pytest
-from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from restapi.models import PublicReadBudget
-from restapi.throttling import InternalAwareAnonRateThrottle
 
 
 @pytest.mark.django_db
-def test_public_misses_share_budget_across_paths_queries_and_clients(settings):
-    settings.INTERNAL_API_SECRET = "test-internal"
+def test_public_misses_share_budget_across_paths_queries_and_clients():
+    PublicReadBudget.objects.create(scope="frontend", window=2, count=597)
     public_headers = {
         "HTTP_X_KPOPWINS_INTERNAL_KEY": "test-internal",
         "HTTP_X_KPOPWINS_PUBLIC_READ": "1",
     }
-    with (
-        patch.object(InternalAwareAnonRateThrottle, "public_read_limit", 3),
-        patch("restapi.throttling.time.time", return_value=120),
-    ):
+    with patch("restapi.throttling.time.time", return_value=120):
         for number in range(3):
             assert (
                 APIClient()
@@ -38,7 +33,9 @@ def test_public_misses_share_budget_across_paths_queries_and_clients(settings):
         assert response.status_code == 429
         assert response["Retry-After"] == "60"
         catalogue.assert_not_called()
-        assert PublicReadBudget.objects.get().count == 3
+        assert response.json()["detail"]
+        assert "no-store" in response["Cache-Control"]
+        assert PublicReadBudget.objects.get().count == 600
         # Private consumers and authenticated warming retain their allowance.
         assert (
             APIClient()
@@ -53,22 +50,14 @@ def test_public_misses_share_budget_across_paths_queries_and_clients(settings):
 
 
 @pytest.mark.django_db
-def test_untrusted_public_marker_cannot_select_or_bypass_internal_budget(settings):
-    cache.clear()
-    settings.INTERNAL_API_SECRET = "test-internal"
-    PublicReadBudget.objects.create(scope="frontend", window=2, count=600)
-    with patch.object(InternalAwareAnonRateThrottle, "rate", "1/min", create=True):
-        client = APIClient()
-        headers = {"HTTP_X_KPOPWINS_PUBLIC_READ": "1", "REMOTE_ADDR": "203.0.113.99"}
-        assert client.get("/api/v1/shows", **headers).status_code == 200
-        assert client.get("/api/v1/shows", **headers).status_code == 429
-    assert PublicReadBudget.objects.get().count == 600
-    cache.clear()
+def test_untrusted_public_marker_cannot_select_or_bypass_internal_budget():
+    headers = {"HTTP_X_KPOPWINS_PUBLIC_READ": "1", "REMOTE_ADDR": "203.0.113.99"}
+    assert APIClient().get("/api/v1/shows", **headers).status_code == 403
+    assert not PublicReadBudget.objects.exists()
 
 
 @pytest.mark.django_db
-def test_delayed_request_cannot_roll_back_shared_window(settings):
-    settings.INTERNAL_API_SECRET = "test-internal"
+def test_delayed_request_cannot_roll_back_shared_window():
     PublicReadBudget.objects.create(scope="frontend", window=3, count=600)
     with patch("restapi.throttling.time.time", return_value=120):
         response = APIClient().get(
