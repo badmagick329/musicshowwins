@@ -3,6 +3,16 @@ import pytest
 from restapi.tests.client import CatalogueClient
 
 
+def test_api_excludes_all_crawlers_and_explicitly_opts_out_of_training(client):
+    response = client.get("/robots.txt")
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/plain"
+    assert set(response.content.decode().strip().split("\n\n")) == {
+        f"User-agent: {token}\nDisallow: /"
+        for token in ("*", "Applebot-Extended", "__usage_ai-training")
+    }
+
+
 @pytest.mark.parametrize(
     "path",
     [

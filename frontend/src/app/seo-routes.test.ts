@@ -13,10 +13,12 @@ afterEach(() => {
 });
 
 describe("SEO and agent discovery routes", () => {
-  it("allows public crawling while excluding internal endpoints", () => {
+  it("opts out of training while allowing public crawling outside internal endpoints", () => {
     expect(robots()).toEqual({
       rules: [
         { userAgent: ["GPTBot", "ClaudeBot", "CCBot", "Google-Extended"], disallow: "/" },
+        { userAgent: "Applebot-Extended", disallow: "/" },
+        { userAgent: "__usage_ai-training", disallow: "/" },
         { userAgent: "*", allow: "/", disallow: ["/backend-api/", "/health", "/ingest/"] },
       ],
       sitemap: "https://kpopwins.info/sitemap.xml",

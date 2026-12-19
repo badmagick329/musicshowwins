@@ -5,7 +5,13 @@ from django.views.decorators.http import require_safe
 
 @require_safe
 def robots(_request):
-    return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
+    # Usage preferences apply independently of the API's blanket crawl exclusion.
+    return HttpResponse(
+        "User-agent: Applebot-Extended\nDisallow: /\n\n"
+        "User-agent: __usage_ai-training\nDisallow: /\n\n"
+        "User-agent: *\nDisallow: /\n",
+        content_type="text/plain",
+    )
 
 
 def health(_request):
