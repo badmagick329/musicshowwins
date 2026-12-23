@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { WinMoments } from "@/components/win-moments";
 import type { Win } from "@/lib/api-shared";
 
@@ -20,6 +20,8 @@ const win: Win = {
     ],
   },
 };
+
+afterEach(cleanup);
 
 describe("WinMoments", () => {
   it("renders distinct citation labels and one anchor to the win", () => {
