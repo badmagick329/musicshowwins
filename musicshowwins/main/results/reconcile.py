@@ -126,9 +126,15 @@ def identity(e):
 
 
 def eligible(evidence):
+    from .providers import TRUSTED_PUBLISHERS
+
     if any(e.kind == "official" for e in evidence):
         return True
     reports = [e for e in evidence if e.kind == "report" and normalize_key(e.origin)]
+    if any(
+        e.publisher in TRUSTED_PUBLISHERS and e.outcome == "winner" for e in reports
+    ):
+        return True
     if reports and any(e.kind == "reviewer" for e in evidence):
         return True
     return any(
@@ -418,13 +424,7 @@ def reconcile(
     if accepted and why == "winner":
         # A reviewed historical win can be enriched by an explicit dated report
         # even when the original chart has no machine-readable broadcast flag.
-        online = any(
-            e.online_only
-            and (
-                e.kind == "official" or (e.kind == "report" and e.origin == "kbs-chart")
-            )
-            for e in accepted
-        ) or eligible([e for e in accepted if e.online_only])
+        online = eligible([e for e in accepted if e.online_only])
         if not win:
             e = accepted[0]
             if not e.matched_song_id:

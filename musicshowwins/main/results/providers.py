@@ -29,6 +29,8 @@ REPORT_HOSTS = {
     "Soompi": {"www.soompi.com"},
     "Sports Kyunghyang": {"sports.khan.co.kr"},
 }
+# One traced winner report from these publishers meets the evidence rule.
+TRUSTED_PUBLISHERS = {"Soompi"}
 SHOWS = {
     "show-k-pop": ("SHOW K-POP", "쇼케이팝"),
     "the-show": ("The Show", "더쇼"),
@@ -146,46 +148,67 @@ def _recent(published, day):
     return 0 <= (published.astimezone(KST).date() - day).days <= 2
 
 
+def _phrase(pattern, text):
+    return re.search(pattern, text, re.IGNORECASE)
+
+
 def _soompi(slug, day):
     posts = json.loads(_read(SOOMPI))
     if not isinstance(posts, list):
         raise ValueError("missing posts")
-    show = re.escape(SHOWS[slug][0])
-    when = f"{day:%B} {day.day}"
+    name = SHOWS[slug][0]
+    show = re.escape(name)
+    when = rf"{day:%B} {day.day}\b"
     for post in posts:
         published = datetime.fromisoformat(post["date_gmt"]).replace(tzinfo=UTC)
         if not _recent(published, day):
             continue
         # WordPress sometimes reuses an unrelated artist and song in the URL.
         title = unescape(post["title"]["rendered"]).replace("’", "'")
-        match = re.match(
-            r"^(?:Watch: )?(.{1,150}?) (?:Takes|Snags|Scores|Claims) "
-            r"\d+(?:st|nd|rd|th)(?:-Ever)? Win "
-            rf"(?:For “([^”]+)” On “{show}”|On “{show}” For “([^”]+)”)(?:;|$)",
+        headline = re.match(
+            r"(?:Watch: )?(.{1,150}?) "
+            r"(?:Takes?|Snags?|Scores?|Claims?|Earns?|Achieves?|Celebrates?) "
+            r"([^;+]*\bWin\b[^;+]*)",
             title,
         )
-        if not match:
+        if not headline:
             continue
-        artist = match[1]
-        song = match[2] or match[3]
+        quoted = re.findall(r"“([^”]+)”", headline[2])
+        songs = [q for q in quoted if q != name]
+        if name not in quoted or len(songs) > 1:
+            continue
+        # Headlines credit a soloist as "TXT's Yeonjun", the story as "Yeonjun".
+        artist = headline[1].rpartition("'s ")[2]
+        credit = re.escape(artist)
         body = BeautifulSoup(post["content"]["rendered"], "html.parser")
         story = " ".join(p.get_text() for p in body.find_all("p")).replace("’", "'")
         story = " ".join(story.split())
+        won = _phrase(
+            rf"(?:^|\s){credit} (?:ultimately )?(?:took|claimed) (?:home )?"
+            r"(?:the (?:win|prize)|first place)\b"
+            r"(?: with [^“”.!?]{0,40}“([^”]+?)[,.]?”)?",
+            story,
+        ) or _phrase(rf"\btrophy ultimately went to {credit}(?!\w)()", story)
+        if not won:
+            continue
+        song = songs[0] if songs else won[1]
+        if not song or not _phrase(rf"“{re.escape(song)}[,.]?”", story):
+            continue
         online = bool(
-            re.search(
+            _phrase(
                 rf"“{show}” did not air a new episode on {when}, "
                 r"but the music show still announced this week's winner",
                 story,
             )
         )
-        if not online and not re.search(
-            rf"{when} episode of [^.!?]{{0,70}}“{show},?”", story
-        ):
-            continue
-        if not re.search(rf"“{re.escape(song)}[,.]?”", story) or not re.search(
-            rf"(?:^|\s){re.escape(artist)} (?:ultimately )?took (?:home )?"
-            r"the (?:win|prize)\b",
-            story,
+        if not (
+            online
+            or _phrase(rf"{when} episode of [^.!?]{{0,70}}\b{show}\b", story)
+            or _phrase(
+                rf"\bOn {when}, {credit} took first place on "
+                rf"[^.!?]{{0,60}}\b{show}\b",
+                story,
+            )
         ):
             continue
         if not re.fullmatch(
@@ -193,18 +216,12 @@ def _soompi(slug, day):
             post["link"],
         ):
             raise ValueError("invalid article link")
-        # A dated recap with nominees and a score is distinct from a label
-        # roundup. Never credit a bare rewrite as an independent account.
-        recap = "candidates for first place" in story and (
-            "points" in story or "winner announcement" in story
-        )
-        origin = "soompi-recap" if recap else ""
-        if online and slug == "music-bank" and "official website" in story:
-            origin = "kbs-chart"
         yield Claim(
             publisher="Soompi",
             kind="report",
-            origin=origin,
+            # Only a traced report can publish. Without a song in the headline
+            # there is nothing to check the story against, so it needs review.
+            origin="soompi" if songs else "",
             artist=artist,
             song=song,
             url=post["link"],

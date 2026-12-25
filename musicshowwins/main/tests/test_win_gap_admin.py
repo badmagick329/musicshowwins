@@ -142,15 +142,32 @@ SOOMPI = dict(
 )
 
 
-def test_reviewer_confirmation_is_the_second_source(admin_client, admin_user, gap):
+SPORTS = {
+    **SOOMPI,
+    "url": "https://sports.khan.co.kr/article/1",
+    "origin": "Sports Kyunghyang",
+}
+
+
+def test_attached_soompi_report_needs_no_second_source(admin_client, gap):
     assert review(admin_client, gap, "attach", **SOOMPI).status_code == 302
+    assert gap.reason == "unmatched identity"
+    public_results(0)
+    assert review(admin_client, gap, "confirm").status_code == 302
+    assert gap.state == "resolved"
+    assert not gap.evidence.filter(kind="reviewer").exists()
+    public_results(1)
+
+
+def test_reviewer_confirmation_is_the_second_source(admin_client, admin_user, gap):
+    assert review(admin_client, gap, "attach", **SPORTS).status_code == 302
     assert gap.state == "open"
     public_results(0)
     assert review(admin_client, gap, "confirm").status_code == 302
     assert gap.state == "resolved" and gap.reason == "winner"
     attestation = gap.evidence.get(kind="reviewer")
     assert attestation.publisher == admin_user.username
-    assert [s["publisher"] for s in gap.public_sources] == ["Soompi"]
+    assert [s["publisher"] for s in gap.public_sources] == ["Sports Kyunghyang"]
     public_results(1)
     # A later sweep that sees new evidence must not reopen the attested win.
     reconcile(gap.show, gap.date, checks={"MBC": "ok"})

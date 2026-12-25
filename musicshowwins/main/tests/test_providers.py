@@ -92,7 +92,7 @@ def pages(monkeypatch):
 def test_music_core_next_day_recap_and_roundup_two_origins(pages):
     rows, status = collect("music-core", SAT)
     assert set(status.values()) == {"ok"}
-    assert [r.origin for r in rows] == ["soompi-recap", "sports-khan"]
+    assert [r.origin for r in rows] == ["soompi", "sports-khan"]
     assert {(r.artist, r.song) for r in rows} == {("ILLIT", "You're Under Arrest")}
     assert rows[1].revision == "아일릿 / 체포하겠어"
     assert rows[1].url == ARTICLE
@@ -158,7 +158,82 @@ def test_online_music_bank_without_broadcast(pages):
     [row], _ = collect("music-bank", date(2026, 12, 11))
     assert (row.artist, row.song) == ("EXO-KASE", "Waking Up The City")
     assert row.online_only
-    assert row.origin == "kbs-chart"
+    assert row.origin == "soompi"
+
+
+ONLINE = (
+    "KBS 2TV’s “<a>Music Bank</a>” did not air a new episode on December {day}, "
+    "but the music show still announced this week’s winner on its official website. "
+)
+
+
+@pytest.mark.parametrize(
+    ("slug", "day", "title", "body", "expected"),
+    [
+        (
+            "music-bank",
+            date(2026, 12, 25),
+            "CORTIS Takes 13th Win For “REDRED” On “Music Bank”",
+            ONLINE.format(day=25) + "CORTIS claimed first place with “REDRED,” "
+            "earning a total of 6,464 points.",
+            ("CORTIS", "REDRED", "soompi"),
+        ),
+        (
+            "music-bank",
+            date(2026, 12, 18),
+            "BESTie Takes 1st-Ever Music Show Win 13 Years After Debut On “Music Bank”",
+            ONLINE.format(day=18) + "BESTie claimed first place with their 2013 "
+            "track “Love Options,” earning a total of 4,348 points.",
+            ("BESTie", "Love Options", ""),
+        ),
+        (
+            "music-bank",
+            date(2026, 7, 17),
+            "Watch: TXT’s Yeonjun Takes 1st Win For “Ice Cream” On “Music Bank”; "
+            "Performances By i-dle And More",
+            "On the July 17 episode of “Music Bank,” the candidates for first place "
+            "were Yeonjun’s “Ice Cream” and i-dle’s “Gimme Dat Love.” "
+            "Yeonjun ultimately took the prize with a total of 6,920 points.",
+            ("Yeonjun", "Ice Cream", "soompi"),
+        ),
+        (
+            "show-k-pop",
+            date(2026, 11, 23),
+            "ILLIT Takes 4th Win And Triple Crown For “You’re Under Arrest” On "
+            "“SHOW K-POP”",
+            "On November 23, ILLIT took first place on Arirang TV’s new music show "
+            "“SHOW K-POP.” A2O LITE’s “NEON” and ILLIT’s “You’re Under Arrest” were "
+            "the candidates. ILLIT ultimately took home the win with 8,064 points.",
+            ("ILLIT", "You're Under Arrest", "soompi"),
+        ),
+        (
+            "show-champion",
+            date(2026, 5, 27),
+            "Watch: ZEROBASEONE Takes 1st Win For “TOP 5” On “Show Champion”",
+            "The May 27 episode of “Show Champion” was a special episode. The "
+            "candidates were CORTIS’s “REDRED” and ZEROBASEONE’s “TOP 5.” "
+            "The trophy ultimately went to ZEROBASEONE!",
+            ("ZEROBASEONE", "TOP 5", "soompi"),
+        ),
+    ],
+)
+def test_published_soompi_wording(pages, slug, day, title, body, expected):
+    pages[SOOMPI] = post(1, f"{day}T11:00:00", title, body)
+    [row] = [r for r in collect(slug, day)[0] if r.publisher == "Soompi"]
+    assert (row.artist, row.song, row.origin) == expected
+
+
+def test_special_award_is_not_reported_as_a_win(pages):
+    day = date(2026, 12, 14)
+    pages[SOOMPI] = post(
+        1897202,
+        f"{day}T12:32:33",
+        "Watch: LIGHTSUM Takes 1st-Ever Music Show Win On “SHOW K-POP”",
+        "The December 14 episode of Arirang TV’s new music show “SHOW K-POP” was a "
+        "special episode that featured a special award called “the GIFT.” "
+        "LIGHTSUM took home the special award with “Merry Kiss.”",
+    )
+    assert "Soompi" not in {r.publisher for r in collect("show-k-pop", day)[0]}
 
 
 def test_rank_one_from_exact_episode_even_when_news_down(pages):
@@ -196,6 +271,16 @@ def test_never_infer_an_official_winner(pages, url, payload):
         (SOOMPI, RECAP.replace("12 episode", "5 episode"), "Sports Kyunghyang"),
         (SOOMPI, RECAP.replace("took the win", "performed"), "Sports Kyunghyang"),
         (SOOMPI, RECAP.replace("Music Core", "Music Bank"), "Sports Kyunghyang"),
+        (
+            SOOMPI,
+            RECAP.replace("Arrest\\u201d On", "Another\\u201d On"),
+            "Sports Kyunghyang",
+        ),
+        (
+            SOOMPI,
+            RECAP.replace("ILLIT ultimately", "IVE ultimately"),
+            "Sports Kyunghyang",
+        ),
         (SOOMPI, requests.Timeout(), "Sports Kyunghyang"),
         (ARTICLE + "/amp", ROUNDUP.replace("12일", "5일"), "Soompi"),
         (ARTICLE + "/amp", ROUNDUP.replace("차지했다", "후보"), "Soompi"),

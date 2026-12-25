@@ -11,10 +11,11 @@ rankings and histories by artist, song, show and year.
 
 - **Seven music shows.** The original six charts are joined by Arirang's
   SHOW K-POP from October 19, 2026. Korean dates identify the awards.
-- **Verified results.** One explicit official result or two independent
-  reports can establish a winner. Unmatched credits, contradictions and
-  overdue results enter Django admin review. Wikipedia reconciles reviewed
-  history daily. Win videos still require reviewed manifests.
+- **Verified results.** One explicit official result, one Soompi report or
+  two independent reports can establish a winner. Unmatched credits,
+  contradictions and overdue results enter Django admin review. Wikipedia
+  reconciles reviewed history daily. Win videos still require reviewed
+  manifests.
 - **API and frontend.** A private Django REST API with OpenAPI docs feeds a
   Next.js App Router frontend with tag-based caching and warming.
 

@@ -94,18 +94,17 @@ def public(path="wins"):
     )
 
 
-def test_independent_origins_late_evidence_and_recurrence(archive):
+def test_late_evidence_and_recurrence(archive):
     assert replay(FIRST, SECOND, dry=True)["state"] == "resolved"
     assert not any(
         m.objects.exists()
         for m in (Win, WinGap, ResultEvidence, ResultDecision, ArchiveRefresh)
     )
-    assert replay(FIRST)["state"] == "open"
+    assert replay(SECOND)["state"] == "open"
     gap = WinGap.objects.get()
     assert gap.delivery_pending and not public()
     assert public("episodes")[0]["status"] == "under_review"
-    replay(replace(SECOND, origin=FIRST.origin))
-    replay(replace(SECOND, origin=""))
+    replay(replace(FIRST, origin=""))
     replay(
         replace(
             FIRST,
@@ -115,7 +114,7 @@ def test_independent_origins_late_evidence_and_recurrence(archive):
         )
     )
     assert not public()
-    replay(SECOND)
+    replay(FIRST)
     [row] = public()
     assert row["song"]["title"] == FIRST.song
     assert row["review_status"] == "verified" and "sources" not in row
@@ -127,7 +126,7 @@ def test_independent_origins_late_evidence_and_recurrence(archive):
     version = gap.version
     replay(FIRST, SECOND)
     assert WinGap.objects.get().version == version
-    replay(replace(SECOND, outcome="withdrawn"))
+    replay(replace(FIRST, outcome="withdrawn"))
     [retained] = public()
     assert retained["id"] == row["id"] and retained["review_status"] == "under_review"
     assert WinGap.objects.get().pk == gap.pk
@@ -173,6 +172,43 @@ def test_conflict_held_before_any_publication(archive, other):
     assert replay(OFFICIAL, other)["state"] == "open"
     assert not public() and not EpisodeStatus.objects.exists()
     assert Song.objects.count() == 1
+
+
+def test_one_soompi_report_publishes_a_catalogue_song(archive):
+    assert replay(replace(FIRST, online_only=True))["reason"] == "winner"
+    [row] = public()
+    assert row["song"]["title"] == FIRST.song
+    assert row["review_status"] == "verified" and row["online_only"]
+
+
+@pytest.mark.parametrize(
+    ("claims", "reason"),
+    [
+        ([replace(FIRST, artist="Unknown")], "unmatched identity"),
+        ([replace(FIRST, song="Unknown")], "unmatched identity"),
+        ([replace(FIRST, origin="")], "insufficient evidence"),
+        (
+            [replace(FIRST, outcome="special", artist="", song="")],
+            "insufficient evidence",
+        ),
+        ([FIRST, replace(SECOND, song="Another")], "conflicting evidence"),
+        (
+            [FIRST, replace(OFFICIAL, outcome="cancelled", artist="", song="")],
+            "conflicting evidence",
+        ),
+    ],
+)
+def test_soompi_alone_defers_to_review(archive, claims, reason):
+    assert replay(*claims)["reason"] == reason
+    assert not public() and Song.objects.count() == 1
+
+
+def test_later_contradiction_reopens_a_soompi_win(archive):
+    replay(FIRST)
+    replay(replace(OFFICIAL, song="Another"))
+    [row] = public()
+    assert row["song"]["title"] == FIRST.song
+    assert row["review_status"] == "under_review"
 
 
 def test_unknown_identity_is_reviewed(archive):
